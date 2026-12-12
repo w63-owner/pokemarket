@@ -65,6 +65,18 @@ function renderInner({
   reservedFor: Listing["reserved_for"];
 }) {
   if (isOwner) {
+    if (status !== "ACTIVE" && status !== "DRAFT") {
+      return (
+        <Badge variant="secondary" className="self-start">
+          {status === "SOLD"
+            ? "Vendue"
+            : status === "LOCKED"
+              ? "Paiement en cours"
+              : "Réservée"}
+        </Badge>
+      );
+    }
+
     return (
       <View className="flex-row gap-2">
         <Button
