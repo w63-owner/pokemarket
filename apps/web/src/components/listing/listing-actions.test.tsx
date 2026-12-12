@@ -100,4 +100,17 @@ describe("ListingActions — buyer-side state rendering", () => {
     expect(screen.getByText(/Supprimer/)).toBeDefined();
     expect(screen.queryByText(/Acheter/)).toBeNull();
   });
+
+  it("seller mode hides edit once the listing is sold", () => {
+    render(
+      <ListingActions
+        listingId="L1"
+        mode="seller"
+        currentPrice={42.5}
+        listingStatus="SOLD"
+      />,
+    );
+    expect(screen.queryByText(/Modifier/)).toBeNull();
+    expect(screen.getByText(/Supprimer/)).toBeDefined();
+  });
 });

@@ -203,15 +203,17 @@ export function ListingActions({
               <Trash2 data-icon="inline-start" className="size-4" />
               Supprimer
             </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              className="flex-[2]"
-              onClick={() => router.push(`/sell/edit/${listingId}`)}
-            >
-              <Pencil data-icon="inline-start" className="size-4" />
-              Modifier l&apos;annonce
-            </Button>
+            {(listingStatus === "ACTIVE" || listingStatus === "DRAFT") && (
+              <Button
+                variant="outline"
+                size="lg"
+                className="flex-[2]"
+                onClick={() => router.push(`/sell/edit/${listingId}`)}
+              >
+                <Pencil data-icon="inline-start" className="size-4" />
+                Modifier l&apos;annonce
+              </Button>
+            )}
           </div>
         )}
       </m.div>

@@ -212,6 +212,7 @@ export async function updateListing(
     })
     .eq("id", input.id)
     .eq("seller_id", user.id)
+    .in("status", ["ACTIVE", "DRAFT"])
     .select()
     .single();
 

@@ -151,6 +151,27 @@ export default function EditListingPage() {
     );
   }
 
+  if (listing.status !== "ACTIVE" && listing.status !== "DRAFT") {
+    return (
+      <>
+        <MobileHeader
+          title="Annonce verrouillée"
+          fallbackUrl={`/listing/${listing.id}`}
+        />
+        <div className="mx-auto w-full max-w-lg space-y-4 px-4 pt-10">
+          <p className="text-muted-foreground text-sm leading-6">
+            Cette annonce est réservée, en cours de paiement ou déjà vendue.
+            Son titre, son prix et ses photos restent ceux convenus avec
+            l&apos;acheteur.
+          </p>
+          <Button onClick={() => router.push(`/listing/${listing.id}`)}>
+            Retour à l&apos;annonce
+          </Button>
+        </div>
+      </>
+    );
+  }
+
   const defaultValues: Partial<SellFormValues> = {
     title: listing.title,
     description: listing.description ?? undefined,

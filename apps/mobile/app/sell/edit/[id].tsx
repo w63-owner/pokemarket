@@ -125,6 +125,24 @@ function EditListingContent() {
     );
   }
 
+  if (listing.status !== "ACTIVE" && listing.status !== "DRAFT") {
+    return (
+      <SafeAreaView
+        className="flex-1 items-center justify-center gap-3 bg-background px-8"
+        edges={["top"]}
+      >
+        <AlertTriangle size={28} color={colors.warning} />
+        <Text className="text-center">
+          Cette annonce est réservée, en cours de paiement ou déjà vendue. Son
+          titre, son prix et ses photos ne peuvent plus être modifiés.
+        </Text>
+        <Button onPress={() => router.replace(`/listing/${listing.id}`)}>
+          {"Retour à l'annonce"}
+        </Button>
+      </SafeAreaView>
+    );
+  }
+
   const defaults = buildFormDefaults(listing);
 
   return (
