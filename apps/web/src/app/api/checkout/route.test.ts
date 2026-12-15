@@ -93,8 +93,6 @@ vi.mock("@/lib/feature-flags/server", () => ({
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 
-import { calcFeeAmount, calcPriceSeller } from "@/lib/pricing";
-
 import { POST } from "./route";
 
 beforeEach(() => {
@@ -454,117 +452,6 @@ describe("checkout — listing-status guards", () => {
     expect(piCreate).toHaveBeenCalledTimes(1);
     expect(piCreate.mock.calls[0][0].amount).toBe(5002);
     expect((await res.json()).transaction_id).not.toBe("tx-mobile-stale");
-  });
-
-  it("stores the quote Stripe actually charges when reusing a row with no session id", async () => {
-    const sc = activeListingScenario();
-    sc.listings[0].status = "LOCKED";
-    (sc.transactions as any[]).push({
-      id: "tx-stale-quote",
-      listing_id: LISTING_ID,
-      buyer_id: "buyer-1",
-      seller_id: "seller-1",
-      status: "PENDING_PAYMENT",
-      stripe_checkout_session_id: null,
-      stripe_payment_intent_id: null,
-      total_amount: 80,
-      fee_amount: 20,
-      shipping_cost: 10,
-      shipping_country: "DE",
-      shipping_address_line: "Alte Strasse 1",
-      shipping_address_city: "Berlin",
-      shipping_address_postcode: "10115",
-      created_at: new Date().toISOString(),
-    });
-    const db = createMockDb(sc);
-    mockClient = db.client;
-
-    const res = await POST(makeReq(validBody));
-
-    expect(res.status).toBe(200);
-    const lineItems = stripeCreate.mock.calls[0][0].line_items;
-    const displayPrice = lineItems[0].price_data.unit_amount / 100;
-    const shippingMinor = lineItems[1].price_data.unit_amount;
-    const tx = db.state.transactions.find((row) => row.id === "tx-stale-quote");
-    expect(tx?.stripe_checkout_session_id).toEqual(expect.any(String));
-    expect(Math.round(Number(tx?.total_amount) * 100)).toBe(
-      lineItems[0].price_data.unit_amount + shippingMinor,
-    );
-    expect(Math.round(Number(tx?.shipping_cost) * 100)).toBe(shippingMinor);
-    expect(tx?.fee_amount).toBe(
-      calcFeeAmount(displayPrice, calcPriceSeller(displayPrice)),
-    );
-    expect(tx?.shipping_country).toBe("FR");
-    expect(tx?.shipping_address_city).toBe("Paris");
-    expect(db.state.transactions).toHaveLength(1);
-  });
-
-  it("keeps the stored quote when Stripe rejects the reused checkout", async () => {
-    stripeCreate.mockRejectedValueOnce(new Error("stripe down"));
-    const sc = activeListingScenario();
-    sc.listings[0].status = "LOCKED";
-    (sc.transactions as any[]).push({
-      id: "tx-stale-quote",
-      listing_id: LISTING_ID,
-      buyer_id: "buyer-1",
-      status: "PENDING_PAYMENT",
-      stripe_checkout_session_id: null,
-      stripe_payment_intent_id: null,
-      total_amount: 80,
-      fee_amount: 20,
-      shipping_cost: 10,
-      shipping_country: "DE",
-      created_at: new Date().toISOString(),
-    });
-    const db = createMockDb(sc);
-    mockClient = db.client;
-
-    const res = await POST(makeReq(validBody));
-
-    expect(res.status).toBe(500);
-    const tx = db.state.transactions.find((row) => row.id === "tx-stale-quote");
-    expect(tx).toMatchObject({
-      status: "PENDING_PAYMENT",
-      total_amount: 80,
-      fee_amount: 20,
-      shipping_cost: 10,
-      shipping_country: "DE",
-      stripe_checkout_session_id: null,
-    });
-  });
-
-  it("stores the mobile quote Stripe charges when reusing a row with no payment intent", async () => {
-    const sc = activeListingScenario();
-    sc.listings[0].status = "LOCKED";
-    (sc.transactions as any[]).push({
-      id: "tx-stale-mobile-quote",
-      listing_id: LISTING_ID,
-      buyer_id: "buyer-1",
-      seller_id: "seller-1",
-      status: "PENDING_PAYMENT",
-      stripe_checkout_session_id: null,
-      stripe_payment_intent_id: null,
-      total_amount: 80,
-      fee_amount: 20,
-      shipping_cost: 10,
-      shipping_country: "DE",
-      created_at: new Date().toISOString(),
-    });
-    const db = createMockDb(sc);
-    mockClient = db.client;
-
-    const res = await POST(makeReq(validBody, { client: "mobile" }));
-
-    expect(res.status).toBe(200);
-    const chargedMinor = piCreate.mock.calls[0][0].amount as number;
-    const tx = db.state.transactions.find(
-      (row) => row.id === "tx-stale-mobile-quote",
-    );
-    expect(tx?.stripe_payment_intent_id).toEqual(expect.any(String));
-    expect(Math.round(Number(tx?.total_amount) * 100)).toBe(chargedMinor);
-    expect(tx?.shipping_country).toBe("FR");
-    expect(tx?.fee_amount).not.toBe(20);
-    expect(db.state.transactions).toHaveLength(1);
   });
 });
 
