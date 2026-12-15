@@ -362,6 +362,22 @@ export async function POST(request: Request) {
       );
     }
 
+    // A retry can reuse a PENDING_PAYMENT row whose Stripe create never
+    // persisted an id. The charge below uses the quote computed for this
+    // request, so that same quote has to be stored on the row after Stripe
+    // accepts it. Writing it earlier would leave a new total on a row whose
+    // idempotent Stripe object still carries the previous amount.
+    const chargedQuote = {
+      total_amount: totalAmount,
+      fee_amount: feeAmount,
+      shipping_cost: shippingCost,
+      listing_title: listing.title,
+      shipping_address_line,
+      shipping_address_city,
+      shipping_address_postcode,
+      shipping_country,
+    };
+
     if (clientType === "mobile") {
       const mobileResponse = await createMobileStripeIntent({
         user,
@@ -369,6 +385,7 @@ export async function POST(request: Request) {
         listingId: listing_id,
         totalAmount,
         listingTitle: listing.title,
+        chargedQuote,
       });
       return NextResponse.json(mobileResponse satisfies MobileCheckoutResponse);
     }
@@ -434,8 +451,12 @@ export async function POST(request: Request) {
 
     await admin
       .from("transactions")
-      .update({ stripe_checkout_session_id: session.id })
-      .eq("id", transaction.id);
+      .update({
+        stripe_checkout_session_id: session.id,
+        ...chargedQuote,
+      })
+      .eq("id", transaction.id)
+      .eq("status", "PENDING_PAYMENT");
 
     const response: CheckoutResponse = {
       url: session.url!,
@@ -470,6 +491,16 @@ async function createMobileStripeIntent(input: {
   listingId: string;
   totalAmount: number;
   listingTitle: string;
+  chargedQuote: {
+    total_amount: number;
+    fee_amount: number;
+    shipping_cost: number;
+    listing_title: string;
+    shipping_address_line: string;
+    shipping_address_city: string;
+    shipping_address_postcode: string;
+    shipping_country: string;
+  };
 }): Promise<MobileCheckoutResponse> {
   const stripe = getStripe();
   const admin = createAdminClient();
@@ -530,8 +561,12 @@ async function createMobileStripeIntent(input: {
 
   await admin
     .from("transactions")
-    .update({ stripe_payment_intent_id: paymentIntent.id })
-    .eq("id", input.transactionId);
+    .update({
+      stripe_payment_intent_id: paymentIntent.id,
+      ...input.chargedQuote,
+    })
+    .eq("id", input.transactionId)
+    .eq("status", "PENDING_PAYMENT");
 
   return {
     provider: "stripe",
