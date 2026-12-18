@@ -57,6 +57,22 @@ export function useAuth() {
     [],
   );
 
+  const signInWithGoogle = useCallback(async (next = "/") => {
+    const callbackUrl = new URL("/auth/callback", window.location.origin);
+    callbackUrl.searchParams.set("flow", "oauth");
+    if (next.startsWith("/") && !next.startsWith("//")) {
+      callbackUrl.searchParams.set("next", next);
+    }
+
+    const { error } = await createClient().auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: callbackUrl.toString(),
+      },
+    });
+    return { error };
+  }, []);
+
   const signOut = useCallback(async () => {
     await createClient().auth.signOut();
   }, []);
@@ -68,5 +84,14 @@ export function useAuth() {
     return { error };
   }, []);
 
-  return { user, session, loading, signIn, signUp, signOut, resetPassword };
+  return {
+    user,
+    session,
+    loading,
+    signIn,
+    signUp,
+    signInWithGoogle,
+    signOut,
+    resetPassword,
+  };
 }

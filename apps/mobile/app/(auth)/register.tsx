@@ -16,6 +16,11 @@ import {
   Text,
 } from "@/components/ui";
 import { toast } from "@/components/ui/toast";
+import {
+  AuthMethodSeparator,
+  GoogleAuthButton,
+} from "@/components/auth/google-auth-button";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { supabase } from "@/lib/supabase";
 import { useThemeColors } from "@/lib/theme-colors";
 
@@ -24,6 +29,7 @@ type FormValues = z.infer<typeof registerSchema>;
 export default function RegisterScreen() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [checkingConfirmation, setCheckingConfirmation] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(
     null,
@@ -137,11 +143,21 @@ export default function RegisterScreen() {
 
         <View className="flex-1 justify-center gap-6">
           <View className="gap-2">
+            <BrandWordmark />
             <Text variant="h1">Créer un compte</Text>
             <Text variant="muted">
               Rejoins la marketplace des collectionneurs de cartes TCG.
             </Text>
           </View>
+
+          <GoogleAuthButton
+            mode="register"
+            loading={googleSubmitting}
+            disabled={submitting}
+            onLoadingChange={setGoogleSubmitting}
+          />
+
+          <AuthMethodSeparator />
 
           <View className="gap-4">
             <View className="gap-2">
@@ -220,7 +236,11 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          <Button onPress={onSubmit} loading={submitting}>
+          <Button
+            onPress={onSubmit}
+            loading={submitting}
+            disabled={googleSubmitting}
+          >
             Créer mon compte
           </Button>
 

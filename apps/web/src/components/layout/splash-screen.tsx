@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { m, AnimatePresence, LazyMotion, domAnimation } from "framer-motion";
+import { BrandLogo } from "@/components/layout/brand-logo";
 
 const CARD_ASPECT = 63 / 88;
 const SCAN_PHASE_MS = 1700;
@@ -152,8 +153,8 @@ export function SplashScreen() {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ type: "spring", stiffness: 400, damping: 12 }}
                 >
-                  <h1 className="font-heading text-4xl font-extrabold tracking-tight">
-                    TheDeck<span className="text-brand">Dealr</span>
+                  <h1>
+                    <BrandLogo size="lg" priority />
                   </h1>
 
                   <m.p

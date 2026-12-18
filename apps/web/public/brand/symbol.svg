@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 80 800 800" role="img" aria-labelledby="title">
+    <title>TheDeckDealr</title>
+    
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="398" y="302" width="330" height="452" rx="43"
+        stroke="#1D3557" stroke-width="58"
+        transform="rotate(11 563 528)" />
+      <rect x="238" y="142" width="330" height="500" rx="43"
+        stroke="#E63946" stroke-width="58"
+        transform="rotate(-10 403 392)" />
+    </g>
+    <path d="M790 150 C800 194 822 216 866 226 C822 236 800 258 790 302 C780 258 758 236 714 226 C758 216 780 194 790 150 Z" fill="#F4A261" />
+  
+  </svg>

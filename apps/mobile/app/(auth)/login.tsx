@@ -16,6 +16,11 @@ import {
   Text,
 } from "@/components/ui";
 import { toast } from "@/components/ui/toast";
+import {
+  AuthMethodSeparator,
+  GoogleAuthButton,
+} from "@/components/auth/google-auth-button";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { supabase } from "@/lib/supabase";
 import {
   getBiometryCapability,
@@ -28,6 +33,7 @@ type FormValues = z.infer<typeof loginSchema>;
 
 export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState("Biométrie");
   const [biometricBusy, setBiometricBusy] = useState(false);
@@ -95,9 +101,19 @@ export default function LoginScreen() {
 
         <View className="flex-1 justify-center gap-6">
           <View className="gap-2">
+            <BrandWordmark />
             <Text variant="h1">Bon retour</Text>
             <Text variant="muted">Connecte-toi à ton compte TheDeckDealr.</Text>
           </View>
+
+          <GoogleAuthButton
+            mode="login"
+            loading={googleSubmitting}
+            disabled={submitting}
+            onLoadingChange={setGoogleSubmitting}
+          />
+
+          <AuthMethodSeparator />
 
           <View className="gap-4">
             <View className="gap-2">
@@ -160,7 +176,11 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          <Button onPress={onSubmit} loading={submitting}>
+          <Button
+            onPress={onSubmit}
+            loading={submitting}
+            disabled={googleSubmitting}
+          >
             Se connecter
           </Button>
 

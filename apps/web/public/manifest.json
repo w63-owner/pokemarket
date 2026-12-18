@@ -1,6 +1,6 @@
 {
-  "name": "DeckDealr — Marketplace Pokémon TCG",
-  "short_name": "DeckDealr",
+  "name": "TheDeckDealr — Marketplace Pokémon TCG",
+  "short_name": "TheDeckDealr",
   "description": "Achetez et vendez des cartes Pokémon TCG entre particuliers.",
   "start_url": "/",
   "scope": "/",

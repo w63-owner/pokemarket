@@ -12,6 +12,35 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { ArrowLeft, MailCheck } from "lucide-react";
 import { SmartBackButton } from "@/components/ui/smart-back-button";
+import { BrandLogo } from "@/components/layout/brand-logo";
+
+function GoogleIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-5"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        fill="#4285F4"
+        d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.55h3.24c1.9-1.75 2.98-4.33 2.98-7.42Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 22c2.7 0 4.98-.9 6.63-2.43l-3.24-2.55c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.63A10 10 0 0 0 12 22Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M6.39 13.85a6.02 6.02 0 0 1 0-3.7V7.52H3.04a10 10 0 0 0 0 8.96l3.35-2.63Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 6.02c1.47 0 2.79.5 3.82 1.49l2.88-2.88A9.65 9.65 0 0 0 12 2a10 10 0 0 0-8.96 5.52l3.35 2.63C7.18 7.78 9.39 6.02 12 6.02Z"
+      />
+    </svg>
+  );
+}
 
 function AuthForm() {
   const [email, setEmail] = useState("");
@@ -21,7 +50,8 @@ function AuthForm() {
     null,
   );
   const [loading, setLoading] = useState(false);
-  const { signIn, signUp } = useAuth();
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const { signIn, signUp, signInWithGoogle } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
@@ -84,6 +114,16 @@ function AuthForm() {
     router.refresh();
   }
 
+  async function handleGoogleSignIn() {
+    setGoogleLoading(true);
+    const { error } = await signInWithGoogle(next);
+
+    if (error) {
+      toast.error("Connexion avec Google impossible. Veuillez réessayer.");
+      setGoogleLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {mode === "register" ? (
@@ -106,8 +146,8 @@ function AuthForm() {
       )}
 
       <div className="text-center">
-        <h1 className="font-heading text-3xl font-bold">
-          TheDeck<span className="text-brand">Dealr</span>
+        <h1>
+          <BrandLogo size="md" priority />
         </h1>
         <p className="text-muted-foreground mt-2 text-sm">
           {mode === "login"
@@ -160,6 +200,27 @@ function AuthForm() {
         </div>
       ) : (
         <>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={handleGoogleSignIn}
+            disabled={loading || googleLoading}
+          >
+            <GoogleIcon />
+            {googleLoading
+              ? "Redirection vers Google…"
+              : mode === "login"
+                ? "Se connecter avec Google"
+                : "S’inscrire avec Google"}
+          </Button>
+
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <div className="bg-border h-px flex-1" />
+            <span className="text-muted-foreground text-xs uppercase">ou</span>
+            <div className="bg-border h-px flex-1" />
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "register" && (
               <div className="space-y-2">
@@ -201,7 +262,11 @@ function AuthForm() {
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loading || googleLoading}
+            >
               {loading
                 ? "Chargement..."
                 : mode === "login"

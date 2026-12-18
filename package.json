@@ -16,6 +16,7 @@
     "lint:fix": "turbo lint -- --fix",
     "type-check": "turbo type-check",
     "test": "turbo test",
+    "brand:generate": "node scripts/generate-brand-assets.mjs",
     "scan:secrets": "node scripts/detect-secrets.mjs",
     "scan:secrets:staged": "node scripts/detect-secrets.mjs --staged",
     "format": "prettier --write .",

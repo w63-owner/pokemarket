@@ -10,6 +10,14 @@ const envSchema = z.object({
   WEB_APP_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
   SUPABASE_URL: z.string().url(),
   SUPABASE_ANON_KEY: z.string().min(20),
+  GOOGLE_WEB_CLIENT_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().endsWith(".apps.googleusercontent.com").optional(),
+  ),
+  GOOGLE_IOS_CLIENT_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().endsWith(".apps.googleusercontent.com").optional(),
+  ),
   STRIPE_PUBLISHABLE_KEY: z
     .string()
     .regex(/^pk_(?:test|live)_[A-Za-z0-9]+$/, "Invalid Stripe publishable key"),
@@ -21,6 +29,8 @@ const parsed = envSchema.safeParse({
   WEB_APP_URL: process.env.EXPO_PUBLIC_WEB_APP_URL,
   SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
   SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+  GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+  GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
   STRIPE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY,
   SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
 });

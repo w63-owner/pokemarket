@@ -10,6 +10,7 @@ import { useUnreadCount } from "@/hooks/use-conversations";
 import { useScrollDirection } from "@/hooks/use-scroll-direction";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { spring, scaleIn } from "@/lib/motion";
+import { BrandLogo } from "@/components/layout/brand-logo";
 
 const links: ReadonlyArray<{
   href: string;
@@ -56,8 +57,8 @@ export function Header() {
       className="border-border bg-background/80 sticky top-0 z-50 hidden border-b backdrop-blur-lg lg:block"
     >
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-8">
-        <Link href="/" className="font-heading text-xl font-bold">
-          TheDeck<span className="text-brand">Dealr</span>
+        <Link href="/" aria-label="TheDeckDealr — Accueil">
+          <BrandLogo priority />
         </Link>
 
         <nav className="flex items-center gap-1">

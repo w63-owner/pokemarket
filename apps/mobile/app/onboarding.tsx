@@ -14,6 +14,7 @@ import { MotiView } from "moti";
 import { Camera, ShieldCheck, Wallet as WalletIcon } from "lucide-react-native";
 
 import { Button, Text } from "@/components/ui";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { haptic } from "@/lib/haptics";
 import { duration } from "@/lib/motion";
 import { useThemeColors, type ThemeColorName } from "@/lib/theme-colors";
@@ -102,7 +103,8 @@ export default function OnboardingScreen() {
     <SafeAreaView className="flex-1 bg-background">
       <Stack.Screen options={{ headerShown: false }} />
 
-      <View className="items-end px-4 pt-2">
+      <View className="flex-row items-center justify-between px-4 pt-2">
+        <BrandWordmark />
         <Pressable hitSlop={8} onPress={skip}>
           <Text variant="muted" className="text-sm">
             Passer
