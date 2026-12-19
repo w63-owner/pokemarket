@@ -48,7 +48,9 @@ export function GoogleAuthButton({
 
     if (result.status === "success") {
       onLoadingChange(false);
-      router.replace("/(tabs)");
+      router.replace(
+        result.needsProfileCompletion ? "/(auth)/complete-profile" : "/(tabs)",
+      );
       return;
     }
 

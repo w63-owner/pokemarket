@@ -8,9 +8,10 @@ import {
 
 import { env } from "@/lib/env";
 import { supabase } from "@/lib/supabase";
+import { needsProfileCompletion } from "@/lib/auth/profile-completion";
 
 export type GoogleSignInResult =
-  | { status: "success" }
+  | { status: "success"; needsProfileCompletion: boolean }
   | { status: "cancelled" }
   | { status: "error"; message: string };
 
@@ -22,16 +23,14 @@ function configureGoogleSignIn(): GoogleSignInResult | null {
   if (!env.GOOGLE_WEB_CLIENT_ID) {
     return {
       status: "error",
-      message:
-        "Le Client ID Web Google n’est pas configuré dans l’application.",
+      message: "La connexion Google est indisponible sur cette version.",
     };
   }
 
   if (Platform.OS === "ios" && !env.GOOGLE_IOS_CLIENT_ID) {
     return {
       status: "error",
-      message:
-        "Le Client ID iOS Google n’est pas configuré dans l’application.",
+      message: "La connexion Google est indisponible sur cette version.",
     };
   }
 
@@ -63,18 +62,34 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
     if (!response.data.idToken) {
       return {
         status: "error",
-        message: "Google n’a pas renvoyé de jeton d’identité.",
+        message:
+          "Google n’a pas pu confirmer ton identité. Réessaie dans un instant.",
       };
     }
 
-    const { error } = await supabase.auth.signInWithIdToken({
+    const { data, error } = await supabase.auth.signInWithIdToken({
       provider: "google",
       token: response.data.idToken,
     });
 
-    return error
-      ? { status: "error", message: error.message }
-      : { status: "success" };
+    if (error) {
+      const normalizedMessage = error.message.toLowerCase();
+      const isNetworkError =
+        normalizedMessage.includes("network") ||
+        normalizedMessage.includes("fetch");
+
+      return {
+        status: "error",
+        message: isNetworkError
+          ? "Vérifie ta connexion internet puis réessaie."
+          : "Impossible de finaliser la connexion avec Google. Réessaie dans un instant.",
+      };
+    }
+
+    return {
+      status: "success",
+      needsProfileCompletion: await needsProfileCompletion(data.user.id),
+    };
   } catch (error) {
     if (isErrorWithCode(error)) {
       if (error.code === statusCodes.IN_PROGRESS) {
@@ -91,9 +106,9 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
     return {
       status: "error",
       message:
-        error instanceof Error
-          ? error.message
-          : "Une erreur inattendue est survenue.",
+        error instanceof TypeError
+          ? "Vérifie ta connexion internet puis réessaie."
+          : "Une erreur inattendue est survenue. Réessaie dans un instant.",
     };
   }
 }

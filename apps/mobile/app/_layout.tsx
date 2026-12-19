@@ -27,6 +27,7 @@ import { env } from "@/lib/env";
 import { setupAuthAutoRefresh } from "@/lib/supabase";
 import { ToastViewport } from "@/components/ui/toast";
 import { OfflineBanner } from "@/components/layout";
+import { ProfileCompletionGuard } from "@/components/auth/profile-completion-guard";
 import { AnimatedSplash } from "@/components/splash/animated-splash";
 import { useEffectiveTheme } from "@/lib/stores/theme";
 import { useAppFonts } from "@/lib/fonts";
@@ -151,6 +152,7 @@ function RootLayout() {
             <BottomSheetModalProvider>
               <StatusBar style={effectiveTheme === "dark" ? "light" : "dark"} />
               <Stack screenOptions={{ headerShown: false }} />
+              <ProfileCompletionGuard />
               {/* Floats over every screen via `position: absolute` and
                   is `pointerEvents="none"` so it never steals taps. */}
               <OfflineBanner />

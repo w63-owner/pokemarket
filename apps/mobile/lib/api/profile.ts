@@ -107,7 +107,14 @@ export async function updateMyProfile(
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error?.code === "23505") {
+    throw new Error("Ce pseudo est déjà pris.");
+  }
+  if (error) {
+    throw new Error(
+      "Impossible d’enregistrer le profil. Vérifie ta connexion puis réessaie.",
+    );
+  }
   return data;
 }
 

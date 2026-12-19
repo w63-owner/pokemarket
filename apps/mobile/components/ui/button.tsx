@@ -88,6 +88,8 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
     disabled,
     disableHaptic,
     onPressIn,
+    accessibilityRole,
+    accessibilityState,
     ...rest
   },
   ref,
@@ -117,6 +119,12 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
       ref={ref}
       disabled={isDisabled}
       onPressIn={handlePressIn}
+      accessibilityRole={accessibilityRole ?? "button"}
+      accessibilityState={{
+        ...accessibilityState,
+        disabled: isDisabled,
+        busy: !!loading,
+      }}
       className={cn(
         buttonVariants({ variant, size }),
         isDisabled && "opacity-50",

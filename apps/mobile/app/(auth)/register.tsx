@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useForm, Controller } from "react-hook-form";
@@ -23,6 +23,7 @@ import {
 import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { supabase } from "@/lib/supabase";
 import { useThemeColors } from "@/lib/theme-colors";
+import { env } from "@/lib/env";
 
 type FormValues = z.infer<typeof registerSchema>;
 
@@ -35,6 +36,7 @@ export default function RegisterScreen() {
     null,
   );
   const colors = useThemeColors();
+  const legalBaseUrl = env.WEB_APP_URL ?? env.API_URL;
   const {
     control,
     getValues,
@@ -243,6 +245,28 @@ export default function RegisterScreen() {
           >
             Créer mon compte
           </Button>
+
+          <Text variant="caption" className="text-center leading-5">
+            En créant un compte, tu acceptes nos{" "}
+            <Text
+              className="font-semibold text-primary"
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(`${legalBaseUrl}/legal/cgu`)}
+            >
+              Conditions d’utilisation
+            </Text>{" "}
+            et notre{" "}
+            <Text
+              className="font-semibold text-primary"
+              accessibilityRole="link"
+              onPress={() =>
+                void Linking.openURL(`${legalBaseUrl}/legal/privacy`)
+              }
+            >
+              Politique de confidentialité
+            </Text>
+            .
+          </Text>
 
           <View className="flex-row items-center justify-center gap-1">
             <Text variant="muted">Déjà inscrit ?</Text>
