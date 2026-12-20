@@ -17,6 +17,7 @@ import {
   type TransactionWithDetails,
 } from "@deckdealr/shared";
 
+import { useAuth } from "@/hooks/use-auth";
 import { usePurchases, useSales } from "@/hooks/use-transactions";
 import {
   Badge,
@@ -28,7 +29,7 @@ import {
   Text,
 } from "@/components/ui";
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { EmptyState, ErrorState } from "@/components/shared";
+import { AuthRequired, EmptyState, ErrorState } from "@/components/shared";
 import { fadeInUp, staggerDelay } from "@/lib/motion";
 import { transactionRoutes } from "@/lib/routes/orders";
 import { useThemeColor } from "@/lib/theme-colors";
@@ -62,11 +63,35 @@ function getStatusConfig(status: string) {
 
 export default function TransactionsScreen() {
   const [tab, setTab] = useState<TabKey>("purchases");
+  const { user, loading: authLoading } = useAuth();
 
-  const purchasesQuery = usePurchases({ enabled: true });
-  const salesQuery = useSales({ enabled: true });
+  const purchasesQuery = usePurchases({ enabled: !!user });
+  const salesQuery = useSales({ enabled: !!user });
 
   const foreground = useThemeColor("foreground");
+
+  if (!user) {
+    return (
+      <View className="flex-1 bg-background">
+        <Stack.Screen options={{ headerShown: false }} />
+        <MobileHeader title="Mes transactions" fallbackHref="/(tabs)/profile" />
+        <SafeAreaView edges={["bottom"]} className="flex-1 px-4 pt-4">
+          {authLoading ? (
+            <ListSkeleton />
+          ) : (
+            <View className="flex-1 items-center justify-center">
+              <AuthRequired
+                icon={<Receipt size={28} color={foreground} />}
+                title="Connecte-toi pour voir tes transactions"
+                description="Suis tes achats et tes ventes depuis ton compte."
+                returnTo="/transactions"
+              />
+            </View>
+          )}
+        </SafeAreaView>
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-background">

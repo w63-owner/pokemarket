@@ -156,10 +156,17 @@ export const sendMessageRequestSchema = z.discriminatedUnion("type", [
 
 export const checkoutSchema = z.object({
   listing_id: z.string().uuid(),
+  shipping_recipient_name: z
+    .string()
+    .trim()
+    .min(2, "Nom complet requis")
+    .max(120, "Nom complet trop long")
+    .optional(),
+  shipping_estimate_amount: z.number().finite().positive().optional(),
   shipping_country: z.enum(SHIPPING_COUNTRIES),
-  shipping_address_line: z.string().min(1, "Adresse requise"),
-  shipping_address_city: z.string().min(1, "Ville requise"),
-  shipping_address_postcode: z.string().min(1, "Code postal requis"),
+  shipping_address_line: z.string().trim().min(1, "Adresse requise"),
+  shipping_address_city: z.string().trim().min(1, "Ville requise"),
+  shipping_address_postcode: z.string().trim().min(1, "Code postal requis"),
 });
 
 export const shippingSchema = z.object({
@@ -175,6 +182,23 @@ export const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().max(1000).optional(),
 });
+
+export const confirmReceptionSchema = z
+  .object({
+    transactionId: z.string().uuid(),
+    conversationId: z.string().uuid(),
+    rating: z.number().int().min(1).max(5).optional(),
+    comment: z.string().trim().max(500).nullable().optional(),
+  })
+  .superRefine(({ rating, comment }, context) => {
+    if (comment && rating === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["comment"],
+        message: "Une note est requise pour publier un commentaire",
+      });
+    }
+  });
 
 export const disputeSchema = z.object({
   reason: z.enum(DISPUTE_REASONS),

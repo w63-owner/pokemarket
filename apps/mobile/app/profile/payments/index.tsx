@@ -13,6 +13,7 @@ import { MotiView } from "moti";
 import { CreditCard, Plus, ShieldCheck } from "lucide-react-native";
 import { queryKeys } from "@deckdealr/shared";
 
+import { useAuth } from "@/hooks/use-auth";
 import {
   deletePaymentMethod,
   fetchPaymentMethods,
@@ -20,7 +21,7 @@ import {
   type PaymentMethod,
 } from "@/lib/api/payment-methods";
 import { ApiError } from "@/lib/api/client";
-import { ErrorState } from "@/components/shared";
+import { AuthRequired, ErrorState } from "@/components/shared";
 import {
   Badge,
   Button,
@@ -63,6 +64,7 @@ function brandLabel(brand: string | null) {
 
 export default function PaymentsScreen() {
   const queryClient = useQueryClient();
+  const { user, loading: authLoading } = useAuth();
   const {
     data: cards,
     isLoading,
@@ -70,11 +72,39 @@ export default function PaymentsScreen() {
   } = useQuery({
     queryKey: queryKeys.paymentMethods.list(),
     queryFn: fetchPaymentMethods,
+    enabled: !!user,
   });
 
   const muted = useThemeColor("mutedForeground");
   const primary = useThemeColor("primary");
   const onPrimary = useThemeColor("primaryForeground");
+
+  if (!user) {
+    return (
+      <View className="flex-1 bg-background">
+        <Stack.Screen options={{ headerShown: false }} />
+        <MobileHeader
+          title="Moyens de paiement"
+          fallbackHref="/(tabs)/profile"
+        />
+        {authLoading ? (
+          <View className="gap-3 p-4">
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+          </View>
+        ) : (
+          <View className="flex-1 items-center justify-center px-4">
+            <AuthRequired
+              icon={<CreditCard size={28} color={muted} />}
+              title="Connecte-toi pour gérer tes paiements"
+              description="Retrouve et gère tes moyens de paiement enregistrés."
+              returnTo="/profile/payments"
+            />
+          </View>
+        )}
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-background">

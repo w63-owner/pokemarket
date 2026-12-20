@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Keyboard, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { FEATURE_FLAGS } from "@deckdealr/shared";
 
 import { useInfiniteFeed } from "@/hooks/use-infinite-feed";
@@ -12,6 +12,7 @@ import { FeedFilters } from "@/components/feed/feed-filters";
 import { CardSuggestionsList } from "@/components/feed/card-suggestions-list";
 import { BrandWordmark, TabHeader } from "@/components/layout";
 import { CARD_SEARCH_MIN_LENGTH, parseCardQuery } from "@/lib/api/tcgdex";
+import { usePendingFeedFiltersStore } from "@/lib/stores/pending-feed-filters";
 
 export default function HomeScreen() {
   const { q: rawQuery } = useLocalSearchParams<{
@@ -20,9 +21,10 @@ export default function HomeScreen() {
   const routeQuery = Array.isArray(rawQuery)
     ? (rawQuery[0] ?? "")
     : (rawQuery ?? "");
-  const { filters, update, reset } = useFeedFilters({
+  const { filters, setFilters, update, reset } = useFeedFilters({
     q: routeQuery || undefined,
   });
+  const consumePendingFilters = usePendingFeedFiltersStore((s) => s.consume);
   const [searchValue, setSearchValue] = useState(routeQuery);
   const [searchFocused, setSearchFocused] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -41,16 +43,32 @@ export default function HomeScreen() {
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
 
   useEffect(() => {
-    if (!routeQuery) return;
     setSearchValue(routeQuery);
-    update({ q: routeQuery });
+    update({ q: routeQuery || undefined });
   }, [routeQuery, update]);
 
+  useFocusEffect(
+    useCallback(() => {
+      const pendingFilters = consumePendingFilters();
+      if (!pendingFilters) return;
+
+      setSearchValue(pendingFilters.q ?? "");
+      setSearchFocused(false);
+      setSheetOpen(false);
+      setFilters({ ...pendingFilters });
+    }, [consumePendingFilters, setFilters]),
+  );
+
   useEffect(() => {
+    // Ignore an obsolete debounced value while a route or saved search is
+    // synchronising both controls. It will catch up with `searchValue` before
+    // being allowed to update the filter query.
+    if (debouncedSearch !== searchValue) return;
+
     const next = debouncedSearch.trim();
     if (next === (filters.q ?? "")) return;
     update({ q: next || undefined });
-  }, [debouncedSearch, filters.q, update]);
+  }, [debouncedSearch, filters.q, searchValue, update]);
 
   const handleSelectCard = useCallback(
     (card: {
@@ -136,6 +154,16 @@ export default function HomeScreen() {
             }
           }}
           isFetchingMore={query.isFetchingNextPage}
+          error={
+            query.isError
+              ? {
+                  message: query.error.message,
+                  onRetry: () => {
+                    void query.refetch();
+                  },
+                }
+              : undefined
+          }
           emptyMessage={
             activeCount > 0
               ? "Aucune annonce ne correspond aux filtres"

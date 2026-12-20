@@ -6,6 +6,7 @@ import {
   fetchFavoriteListings,
   toggleFavoriteListing,
 } from "@/lib/api/favorites";
+import { toast } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
 
 export function useFavoriteListingIds() {
@@ -88,6 +89,10 @@ export function useToggleFavorite() {
       if (ctx?.previousListings) {
         qc.setQueryData(queryKeys.favorites.listings(), ctx.previousListings);
       }
+      toast.error(
+        "Favori non modifié",
+        "Vérifiez votre connexion puis réessayez.",
+      );
     },
   });
 }

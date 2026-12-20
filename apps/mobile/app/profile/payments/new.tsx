@@ -3,17 +3,13 @@ import { ScrollView, View } from "react-native";
 import { router, Stack } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react-native";
-import {
-  initPaymentSheet,
-  presentPaymentSheet,
-  PaymentSheetError,
-} from "@stripe/stripe-react-native";
-import { Platform } from "react-native";
 
-import { createSetupIntent } from "@/lib/api/payment-methods";
-import { env } from "@/lib/env";
 import { Button, Skeleton, Text, toast } from "@/components/ui";
 import { MobileHeader } from "@/components/layout/mobile-header";
+import {
+  preparePaymentMethodSheet,
+  presentPaymentMethodSheet,
+} from "@/lib/payments/setup-payment-method";
 import { useThemeColors } from "@/lib/theme-colors";
 
 /**
@@ -40,48 +36,17 @@ export default function NewPaymentMethodScreen() {
   useEffect(() => {
     let cancelled = false;
     async function prepare() {
-      try {
-        const { client_secret, customer_id, customer_session_client_secret } =
-          await createSetupIntent();
-        if (cancelled) return;
+      const result = await preparePaymentMethodSheet({
+        primaryColor: sheetPrimary,
+      });
+      if (cancelled) return;
 
-        const initResult = await initPaymentSheet({
-          merchantDisplayName: "TheDeckDealr",
-          setupIntentClientSecret: client_secret,
-          customerId: customer_id,
-          customerSessionClientSecret: customer_session_client_secret,
-          appearance: {
-            colors: { primary: sheetPrimary },
-            shapes: { borderRadius: 12 },
-          },
-          returnURL: "deckdealr://stripe-redirect",
-          // On Android, Google Pay needs a country to render the
-          // alternative payment method tile in setup mode.
-          ...(Platform.OS === "android"
-            ? {
-                googlePay: {
-                  merchantCountryCode: "FR",
-                  currencyCode: "EUR",
-                  testEnv: !(env.STRIPE_PUBLISHABLE_KEY ?? "").startsWith(
-                    "pk_live_",
-                  ),
-                },
-              }
-            : {}),
-        });
-
-        if (cancelled) return;
-        if (initResult.error) {
-          setError(initResult.error.message);
-        } else {
-          setReady(true);
-        }
-      } catch (err) {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Erreur réseau");
-      } finally {
-        if (!cancelled) setIsPreparing(false);
+      if (result.ok) {
+        setReady(true);
+      } else {
+        setError(result.error);
       }
+      setIsPreparing(false);
     }
     prepare();
     return () => {
@@ -95,12 +60,12 @@ export default function NewPaymentMethodScreen() {
   async function handleAddCard() {
     if (!ready || isSubmitting) return;
     setIsSubmitting(true);
-    const result = await presentPaymentSheet();
+    const result = await presentPaymentMethodSheet();
     setIsSubmitting(false);
 
-    if (result.error) {
-      if (result.error.code === PaymentSheetError.Canceled) return;
-      toast.error("Échec de l'enregistrement", result.error.message);
+    if (result.status === "cancelled") return;
+    if (result.status === "failed") {
+      toast.error("Échec de l'enregistrement", result.error);
       return;
     }
 

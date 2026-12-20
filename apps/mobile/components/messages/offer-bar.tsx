@@ -8,6 +8,11 @@ import { Check, ShoppingCart, Tag } from "lucide-react-native";
 
 import {
   Button,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Input,
   Sheet,
   SheetScrollView,
@@ -38,6 +43,9 @@ export function OfferBar({
   const isBuyer = currentUser.id === conversation.buyer_id;
   const listing = conversation.listing;
   const colors = useThemeColors();
+  const [confirmation, setConfirmation] = useState<"accept" | "cancel" | null>(
+    null,
+  );
 
   const minOffer =
     Math.ceil(listing.display_price * LIMITS.MIN_OFFER_PERCENT * 100) / 100;
@@ -69,6 +77,7 @@ export function OfferBar({
       );
     },
     onSuccess: () => {
+      setConfirmation(null);
       invalidateAll();
       toast.success("Offre acceptée !");
     },
@@ -81,6 +90,7 @@ export function OfferBar({
       return rejectOffer(activeOffer.id, conversation.id);
     },
     onSuccess: () => {
+      setConfirmation(null);
       invalidateAll();
       toast.success("Offre refusée");
     },
@@ -93,6 +103,7 @@ export function OfferBar({
       return cancelOffer(activeOffer.id, conversation.id);
     },
     onSuccess: () => {
+      setConfirmation(null);
       invalidateAll();
       toast.success("Offre annulée");
     },
@@ -108,6 +119,15 @@ export function OfferBar({
     listing.status === "LOCKED" &&
     isBuyer &&
     activeOffer?.status === "ACCEPTED";
+  const expirationLabel =
+    activeOffer?.status === "PENDING" &&
+    activeOffer.expires_at &&
+    Number.isFinite(new Date(activeOffer.expires_at).getTime())
+      ? `Expiration ${new Date(activeOffer.expires_at).toLocaleString("fr-FR", {
+          dateStyle: "short",
+          timeStyle: "short",
+        })}`
+      : null;
 
   if (
     listing.status === "SOLD" ||
@@ -120,52 +140,79 @@ export function OfferBar({
   if (isBuyer) {
     if (activeOffer?.status === "ACCEPTED") {
       return (
-        <BarShell>
-          <View className="flex-row items-center gap-2">
-            <ShoppingCart size={14} color={colors.success} />
-            <Text className="text-sm font-medium">
-              Offre acceptée — {formatPrice(activeOffer.offer_amount)}
-            </Text>
-          </View>
-          <View className="flex-row items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={() => cancelMutation.mutate()}
-              disabled={isMutating}
-              loading={cancelMutation.isPending}
-            >
-              Annuler
-            </Button>
-            <Button
-              size="sm"
-              onPress={() => router.push(`/checkout/${listing.id}`)}
-            >
-              {`Acheter ${formatPrice(activeOffer.offer_amount)}`}
-            </Button>
-          </View>
-        </BarShell>
+        <>
+          <BarShell>
+            <View className="flex-1 gap-0.5">
+              <View className="flex-row items-center gap-2">
+                <ShoppingCart size={14} color={colors.success} />
+                <Text className="text-sm font-medium">
+                  Offre acceptée — {formatPrice(activeOffer.offer_amount)}
+                </Text>
+              </View>
+              <Text className="text-[11px] text-muted-foreground">
+                Délai de paiement non communiqué
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onPress={() => setConfirmation("cancel")}
+                disabled={isMutating}
+              >
+                Annuler
+              </Button>
+              <Button
+                size="sm"
+                onPress={() => router.push(`/checkout/${listing.id}`)}
+                accessibilityLabel={`Acheter pour ${formatPrice(activeOffer.offer_amount)}`}
+              >
+                {`Acheter ${formatPrice(activeOffer.offer_amount)}`}
+              </Button>
+            </View>
+          </BarShell>
+          <OfferConfirmationDialog
+            action={confirmation}
+            amount={activeOffer.offer_amount}
+            pending={cancelMutation.isPending}
+            onClose={() => setConfirmation(null)}
+            onConfirm={() => cancelMutation.mutate()}
+          />
+        </>
       );
     }
 
     if (activeOffer?.status === "PENDING") {
       return (
         <BarShell>
-          <View className="flex-row items-center gap-2">
-            <Tag size={14} color={colors.primary} />
-            <Text className="text-sm font-medium">
-              Offre de {formatPrice(activeOffer.offer_amount)} en attente
-            </Text>
+          <View className="flex-1 gap-0.5">
+            <View className="flex-row items-center gap-2">
+              <Tag size={14} color={colors.primary} />
+              <Text className="text-sm font-medium">
+                Offre de {formatPrice(activeOffer.offer_amount)} en attente
+              </Text>
+            </View>
+            {expirationLabel ? (
+              <Text className="text-[11px] text-muted-foreground">
+                {expirationLabel}
+              </Text>
+            ) : null}
           </View>
           <Button
             variant="outline"
             size="sm"
-            onPress={() => cancelMutation.mutate()}
+            onPress={() => setConfirmation("cancel")}
             disabled={isMutating}
-            loading={cancelMutation.isPending}
           >
             Annuler
           </Button>
+          <OfferConfirmationDialog
+            action={confirmation}
+            amount={activeOffer.offer_amount}
+            pending={cancelMutation.isPending}
+            onClose={() => setConfirmation(null)}
+            onConfirm={() => cancelMutation.mutate()}
+          />
         </BarShell>
       );
     }
@@ -184,10 +231,15 @@ export function OfferBar({
   if (activeOffer?.status === "ACCEPTED") {
     return (
       <BarShell>
-        <View className="flex-row items-center gap-2">
-          <Check size={14} color={colors.success} />
-          <Text className="text-sm font-medium">
-            Offre acceptée — En attente du paiement
+        <View className="gap-0.5">
+          <View className="flex-row items-center gap-2">
+            <Check size={14} color={colors.success} />
+            <Text className="text-sm font-medium">
+              Offre acceptée — En attente du paiement
+            </Text>
+          </View>
+          <Text className="text-[11px] text-muted-foreground">
+            Délai de paiement non communiqué
           </Text>
         </View>
       </BarShell>
@@ -197,16 +249,23 @@ export function OfferBar({
   if (activeOffer?.status === "PENDING") {
     return (
       <BarShell highlight>
-        <View className="flex-row items-center gap-2">
-          <Tag size={14} color={colors.primary} />
-          <Text className="text-sm font-medium">
-            Offre de {formatPrice(activeOffer.offer_amount)}
-          </Text>
+        <View className="flex-1 gap-0.5">
+          <View className="flex-row items-center gap-2">
+            <Tag size={14} color={colors.primary} />
+            <Text className="text-sm font-medium">
+              Offre de {formatPrice(activeOffer.offer_amount)}
+            </Text>
+          </View>
+          {expirationLabel ? (
+            <Text className="text-[11px] text-muted-foreground">
+              {expirationLabel}
+            </Text>
+          ) : null}
         </View>
         <View className="flex-row items-center gap-2">
           <Button
             size="sm"
-            onPress={() => acceptMutation.mutate()}
+            onPress={() => setConfirmation("accept")}
             disabled={isMutating}
             loading={acceptMutation.isPending}
           >
@@ -222,11 +281,71 @@ export function OfferBar({
             Refuser
           </Button>
         </View>
+        <OfferConfirmationDialog
+          action={confirmation}
+          amount={activeOffer.offer_amount}
+          pending={acceptMutation.isPending}
+          onClose={() => setConfirmation(null)}
+          onConfirm={() => acceptMutation.mutate()}
+        />
       </BarShell>
     );
   }
 
   return null;
+}
+
+function OfferConfirmationDialog({
+  action,
+  amount,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  action: "accept" | "cancel" | null;
+  amount: number;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const isAccept = action === "accept";
+
+  return (
+    <Dialog
+      open={action !== null}
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>
+          {isAccept ? "Accepter cette offre ?" : "Annuler cette offre ?"}
+        </DialogTitle>
+        <DialogDescription>
+          {isAccept
+            ? `L’annonce sera réservée à cet acheteur pour ${formatPrice(amount)} et les autres offres en attente seront refusées.`
+            : "L’offre sera retirée. Si elle était acceptée, l’annonce ne sera plus réservée pour vous."}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button variant="outline" onPress={onClose} disabled={pending}>
+          {isAccept ? "Revenir" : "Garder l’offre"}
+        </Button>
+        <Button
+          variant={isAccept ? "default" : "destructive"}
+          onPress={onConfirm}
+          loading={pending}
+          accessibilityLabel={
+            isAccept
+              ? "Confirmer l’acceptation de l’offre"
+              : "Confirmer l’annulation de l’offre"
+          }
+        >
+          {isAccept ? "Confirmer" : "Annuler l’offre"}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
 }
 
 interface BuyerOfferEntryProps {

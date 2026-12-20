@@ -1,4 +1,19 @@
-import { Modal, Pressable, View, type ModalProps } from "react-native";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useRef,
+  type RefObject,
+} from "react";
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  Modal,
+  Pressable,
+  View,
+  type ModalProps,
+} from "react-native";
 import { AnimatePresence, MotiView } from "moti";
 import { BlurView } from "expo-blur";
 import { cn } from "@/lib/cn";
@@ -14,6 +29,13 @@ type DialogProps = {
   className?: string;
 } & Omit<ModalProps, "visible" | "onRequestClose" | "transparent">;
 
+type DialogContextValue = {
+  titleId: string;
+  titleRef: RefObject<View | null>;
+};
+
+const DialogContext = createContext<DialogContextValue | null>(null);
+
 /**
  * Modal centered dialog with a blurred backdrop (parity with the web
  * `<Dialog>` shadcn primitive). The backdrop fade and the content
@@ -26,10 +48,22 @@ export function Dialog({
   onOpenChange,
   children,
   className,
+  onShow,
   ...rest
 }: DialogProps) {
   const reduceMotion = useReducedMotionSafe();
   const theme = useEffectiveTheme();
+  const titleId = `dialog-${useId().replace(/:/g, "")}-title`;
+  const titleRef = useRef<View>(null);
+
+  const focusTitle = useCallback(() => {
+    requestAnimationFrame(() => {
+      const handle = findNodeHandle(titleRef.current);
+      if (handle != null) {
+        AccessibilityInfo.setAccessibilityFocus(handle);
+      }
+    });
+  }, []);
 
   return (
     <Modal
@@ -37,6 +71,10 @@ export function Dialog({
       transparent
       animationType="none"
       onRequestClose={() => onOpenChange(false)}
+      onShow={(event) => {
+        focusTitle();
+        onShow?.(event);
+      }}
       statusBarTranslucent
       {...rest}
     >
@@ -46,8 +84,11 @@ export function Dialog({
             key="dialog-backdrop"
             from={{ opacity: reduceMotion ? 1 : 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ type: "timing", duration: duration.fast }}
+            exit={{ opacity: reduceMotion ? 1 : 0 }}
+            transition={{
+              type: "timing",
+              duration: reduceMotion ? 0 : duration.fast,
+            }}
             style={{ flex: 1 }}
           >
             <BlurView
@@ -76,14 +117,23 @@ export function Dialog({
                         reduceMotion ? fadeInScale.animate : fadeInScale.from
                       }
                       animate={fadeInScale.animate}
-                      exit={fadeInScale.exit}
-                      transition={{ type: "timing", duration: duration.fast }}
+                      exit={
+                        reduceMotion ? fadeInScale.animate : fadeInScale.exit
+                      }
+                      transition={{
+                        type: "timing",
+                        duration: reduceMotion ? 0 : duration.fast,
+                      }}
+                      accessibilityViewIsModal
+                      accessibilityLabelledBy={titleId}
                       className={cn(
                         "w-full rounded-2xl border border-border bg-card p-6",
                         className,
                       )}
                     >
-                      {children}
+                      <DialogContext.Provider value={{ titleId, titleRef }}>
+                        {children}
+                      </DialogContext.Provider>
                     </MotiView>
                   </Pressable>
                 </FormScrollView>
@@ -101,7 +151,18 @@ export function DialogHeader({ children }: { children: React.ReactNode }) {
 }
 
 export function DialogTitle({ children }: { children: React.ReactNode }) {
-  return <Text variant="h3">{children}</Text>;
+  const context = useContext(DialogContext);
+  return (
+    <View
+      ref={context?.titleRef}
+      nativeID={context?.titleId}
+      accessible
+      accessibilityRole="header"
+      collapsable={false}
+    >
+      <Text variant="h3">{children}</Text>
+    </View>
+  );
 }
 
 export function DialogDescription({ children }: { children: React.ReactNode }) {

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { TextInput, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Flag } from "lucide-react-native";
@@ -48,6 +48,8 @@ export function ReportDialog({ listingId }: Props) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const descriptionRef = useRef<TextInput>(null);
   const mutedForeground = useThemeColor("mutedForeground");
 
   const {
@@ -60,6 +62,7 @@ export function ReportDialog({ listingId }: Props) {
   });
 
   const onSubmit = async (values: ReportFormValues) => {
+    setSubmitError(null);
     setSubmitting(true);
     try {
       await createReport(listingId, values);
@@ -70,6 +73,7 @@ export function ReportDialog({ listingId }: Props) {
       const message =
         err instanceof Error ? err.message : "Erreur lors du signalement";
       toast.error(message);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -107,7 +111,7 @@ export function ReportDialog({ listingId }: Props) {
             </View>
 
             <View className="gap-2">
-              <Label>
+              <Label id="report-reason-label">
                 Raison <Text className="text-destructive">*</Text>
               </Label>
               <Controller
@@ -115,6 +119,10 @@ export function ReportDialog({ listingId }: Props) {
                 name="reason"
                 render={({ field }) => (
                   <Select
+                    selectId="report-reason"
+                    labelledBy="report-reason-label"
+                    accessibilityLabel="Raison du signalement"
+                    accessibilityHint="Champ obligatoire. Ouvre la liste des raisons."
                     value={field.value ?? null}
                     onValueChange={(v) => field.onChange(v as ReportReason)}
                     options={REASON_OPTIONS}
@@ -124,14 +132,19 @@ export function ReportDialog({ listingId }: Props) {
                 )}
               />
               {errors.reason ? (
-                <Text className="text-xs text-destructive">
+                <Text
+                  nativeID="report-reason-error"
+                  className="text-sm text-destructive"
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                >
                   {errors.reason.message}
                 </Text>
               ) : null}
             </View>
 
             <View className="gap-2">
-              <Label>
+              <Label id="report-description-label">
                 Description <Text variant="muted">(optionnelle)</Text>
               </Label>
               <Controller
@@ -139,6 +152,17 @@ export function ReportDialog({ listingId }: Props) {
                 name="description"
                 render={({ field }) => (
                   <Textarea
+                    ref={descriptionRef}
+                    nativeID="report-description"
+                    accessibilityLabel="Description du signalement"
+                    accessibilityLabelledBy="report-description-label"
+                    accessibilityHint="Ajoutez des détails utiles à l’équipe de modération."
+                    aria-describedby={
+                      errors.description
+                        ? "report-description-error"
+                        : undefined
+                    }
+                    aria-invalid={!!errors.description}
                     value={field.value ?? ""}
                     onChangeText={field.onChange}
                     onBlur={field.onBlur}
@@ -149,11 +173,26 @@ export function ReportDialog({ listingId }: Props) {
                 )}
               />
               {errors.description ? (
-                <Text className="text-xs text-destructive">
+                <Text
+                  nativeID="report-description-error"
+                  className="text-sm text-destructive"
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                >
                   {errors.description.message}
                 </Text>
               ) : null}
             </View>
+
+            {submitError ? (
+              <Text
+                className="text-sm text-destructive"
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+              >
+                Signalement non envoyé. {submitError}
+              </Text>
+            ) : null}
 
             <View className="flex-row justify-end gap-2 pt-2">
               <Button
@@ -164,7 +203,9 @@ export function ReportDialog({ listingId }: Props) {
                 Annuler
               </Button>
               <Button
-                onPress={handleSubmit(onSubmit)}
+                onPress={handleSubmit(onSubmit, (invalid) => {
+                  if (invalid.description) descriptionRef.current?.focus();
+                })}
                 loading={submitting}
                 leftIcon={
                   submitting ? undefined : <Flag size={16} color="#fff" />

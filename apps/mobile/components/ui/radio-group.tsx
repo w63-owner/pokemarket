@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 type RadioContextValue = {
   value: string;
   onValueChange: (next: string) => void;
+  disabled?: boolean;
 };
 
 const RadioContext = createContext<RadioContextValue | null>(null);
@@ -14,15 +15,32 @@ export function RadioGroup({
   onValueChange,
   children,
   className,
+  disabled,
+  accessibilityLabel,
+  accessibilityHint,
+  nativeID,
 }: {
   value: string;
   onValueChange: (next: string) => void;
   children: React.ReactNode;
   className?: string;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  nativeID?: string;
 }) {
   return (
-    <RadioContext.Provider value={{ value, onValueChange }}>
-      <View className={cn("gap-2", className)}>{children}</View>
+    <RadioContext.Provider value={{ value, onValueChange, disabled }}>
+      <View
+        nativeID={nativeID}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled: !!disabled }}
+        className={cn("gap-2", className)}
+      >
+        {children}
+      </View>
     </RadioContext.Provider>
   );
 }
@@ -30,17 +48,41 @@ export function RadioGroup({
 export function RadioGroupItem({
   value,
   children,
+  disabled,
+  accessibilityLabel,
+  accessibilityHint,
+  nativeID,
+  testID,
 }: {
   value: string;
   children?: React.ReactNode;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  nativeID?: string;
+  testID?: string;
 }) {
   const ctx = useContext(RadioContext);
   if (!ctx) throw new Error("RadioGroupItem must be inside RadioGroup");
   const selected = ctx.value === value;
+  const isDisabled = !!ctx.disabled || !!disabled;
   return (
     <Pressable
       onPress={() => ctx.onValueChange(value)}
-      className="flex-row items-center gap-3"
+      disabled={isDisabled}
+      nativeID={nativeID}
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ selected, checked: selected, disabled: isDisabled }}
+      accessibilityValue={{
+        text: selected ? "Sélectionné" : "Non sélectionné",
+      }}
+      className={cn(
+        "min-h-12 flex-row items-center gap-3",
+        isDisabled && "opacity-50",
+      )}
     >
       <View
         className={cn(

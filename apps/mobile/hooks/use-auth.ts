@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { queryKeys } from "@deckdealr/shared";
+import { signOutFromGoogle } from "@/lib/auth/google";
 import { supabase } from "@/lib/supabase";
-import { unregisterPushToken } from "@/lib/notifications";
+import { unregisterPushToken } from "@/lib/notifications/platform";
 import { disableBiometry } from "@/lib/biometry";
 import { queryClient } from "@/lib/query/client";
 import { persister } from "@/lib/query/persister";
@@ -129,7 +130,11 @@ export function useAuth() {
     signOut: async () => {
       // Drop the push token first so the device stops receiving notifications
       // intended for the old user; failures are silent so logout always works.
-      await Promise.allSettled([unregisterPushToken(), disableBiometry()]);
+      await Promise.allSettled([
+        unregisterPushToken(),
+        disableBiometry(),
+        signOutFromGoogle(),
+      ]);
       const result = await supabase.auth.signOut();
       // Wipe the in-memory React Query cache AND the persisted snapshot
       // in AsyncStorage so the next user that signs in on the same

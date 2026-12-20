@@ -5,9 +5,11 @@ import Svg, { Path } from "react-native-svg";
 import { Button, Separator, Text } from "@/components/ui";
 import { toast } from "@/components/ui/toast";
 import { signInWithGoogle } from "@/lib/auth/google";
+import { getSafeReturnTo } from "@/lib/routes/return-to";
 
 type GoogleAuthButtonProps = {
   mode: "login" | "register";
+  returnTo: string;
   loading: boolean;
   disabled?: boolean;
   onLoadingChange: (loading: boolean) => void;
@@ -38,6 +40,7 @@ function GoogleIcon() {
 
 export function GoogleAuthButton({
   mode,
+  returnTo,
   loading,
   disabled,
   onLoadingChange,
@@ -48,8 +51,14 @@ export function GoogleAuthButton({
 
     if (result.status === "success") {
       onLoadingChange(false);
+      const destination = getSafeReturnTo(returnTo);
       router.replace(
-        result.needsProfileCompletion ? "/(auth)/complete-profile" : "/(tabs)",
+        result.needsProfileCompletion
+          ? {
+              pathname: "/(auth)/complete-profile",
+              params: { returnTo: destination },
+            }
+          : (destination as never),
       );
       return;
     }

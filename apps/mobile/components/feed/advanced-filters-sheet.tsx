@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
 import { MotiView, AnimatePresence } from "moti";
 import { Bookmark } from "lucide-react-native";
 import {
@@ -62,6 +62,9 @@ export function AdvancedFiltersSheet({
   const primary = useThemeColor("primary");
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [openSaveAfterDismiss, setOpenSaveAfterDismiss] = useState(false);
+  const gradeMaxRef = useRef<TextInput>(null);
+  const priceMinRef = useRef<TextInput>(null);
+  const priceMaxRef = useRef<TextInput>(null);
 
   const handleSaveSearchPress = () => {
     setOpenSaveAfterDismiss(true);
@@ -132,8 +135,11 @@ export function AdvancedFiltersSheet({
           contentContainerStyle={{ paddingBottom: 76 }}
         >
           <View className="gap-1.5">
-            <Label>Bloc</Label>
+            <Label id="filters-block-label">Bloc</Label>
             <Input
+              inputId="filters-block"
+              labelledBy="filters-block-label"
+              label="Bloc"
               placeholder="Ex: Écarlate et Violet…"
               value={filters.series ?? ""}
               onChangeText={(v) => onChange({ series: v || undefined })}
@@ -141,8 +147,11 @@ export function AdvancedFiltersSheet({
           </View>
 
           <View className="mt-3 gap-1.5">
-            <Label>Série / Extension</Label>
+            <Label id="filters-set-label">Série / Extension</Label>
             <Input
+              inputId="filters-set"
+              labelledBy="filters-set-label"
+              label="Série ou extension"
               placeholder="Ex: Flammes Obsidiennes…"
               value={filters.set ?? ""}
               onChangeText={(v) => onChange({ set: v || undefined })}
@@ -150,8 +159,11 @@ export function AdvancedFiltersSheet({
           </View>
 
           <View className="mt-3 gap-1.5">
-            <Label>N° de carte</Label>
+            <Label id="filters-card-number-label">N° de carte</Label>
             <Input
+              inputId="filters-card-number"
+              labelledBy="filters-card-number-label"
+              label="Numéro de carte"
               placeholder="Ex: 25/165"
               value={filters.card_number ?? ""}
               onChangeText={(v) => onChange({ card_number: v || undefined })}
@@ -161,8 +173,11 @@ export function AdvancedFiltersSheet({
           </View>
 
           <View className="mt-3 gap-1.5">
-            <Label>Rareté</Label>
+            <Label id="filters-rarity-label">Rareté</Label>
             <Select
+              selectId="filters-rarity"
+              labelledBy="filters-rarity-label"
+              accessibilityLabel="Rareté"
               value={filters.rarity ?? ""}
               onValueChange={(val) => onChange({ rarity: val || undefined })}
               options={RARITY_SELECT_OPTIONS}
@@ -172,8 +187,11 @@ export function AdvancedFiltersSheet({
           </View>
 
           <View className="mt-3 gap-1.5">
-            <Label>État</Label>
+            <Label id="filters-condition-label">État</Label>
             <Select
+              selectId="filters-condition"
+              labelledBy="filters-condition-label"
+              accessibilityLabel="État de la carte"
               value={filters.condition ?? ""}
               onValueChange={(val) => onChange({ condition: val || undefined })}
               options={CONDITION_SELECT_OPTIONS}
@@ -184,8 +202,10 @@ export function AdvancedFiltersSheet({
 
           <View className="mt-3 gap-3">
             <View className="flex-row items-center justify-between">
-              <Label>Carte gradée</Label>
+              <Label id="filters-graded-label">Carte gradée</Label>
               <Switch
+                accessibilityLabel="Afficher uniquement les cartes gradées"
+                accessibilityHint="Affiche les filtres de note lorsque ce réglage est activé."
                 checked={!!filters.is_graded}
                 onCheckedChange={(checked) =>
                   onChange({
@@ -209,9 +229,15 @@ export function AdvancedFiltersSheet({
                 >
                   <View className="flex-row gap-2">
                     <View className="flex-1 gap-1">
-                      <Text variant="caption">Note min</Text>
+                      <Label id="filters-grade-min-label">Note minimale</Label>
                       <Input
+                        inputId="filters-grade-min"
+                        labelledBy="filters-grade-min-label"
+                        label="Note minimale"
                         keyboardType="decimal-pad"
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => gradeMaxRef.current?.focus()}
                         placeholder="1"
                         value={
                           filters.grade_min !== undefined
@@ -224,9 +250,16 @@ export function AdvancedFiltersSheet({
                       />
                     </View>
                     <View className="flex-1 gap-1">
-                      <Text variant="caption">Note max</Text>
+                      <Label id="filters-grade-max-label">Note maximale</Label>
                       <Input
+                        ref={gradeMaxRef}
+                        inputId="filters-grade-max"
+                        labelledBy="filters-grade-max-label"
+                        label="Note maximale"
                         keyboardType="decimal-pad"
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => priceMinRef.current?.focus()}
                         placeholder="10"
                         value={
                           filters.grade_max !== undefined
@@ -245,11 +278,21 @@ export function AdvancedFiltersSheet({
           </View>
 
           <View className="mt-3 gap-1.5">
-            <Label>Prix (€)</Label>
+            <Label id="filters-price-label">Prix (€)</Label>
             <View className="flex-row items-center gap-2">
-              <View className="flex-1">
+              <View className="flex-1 gap-1">
+                <Label id="filters-price-min-label" className="sr-only">
+                  Prix minimum
+                </Label>
                 <Input
+                  ref={priceMinRef}
+                  inputId="filters-price-min"
+                  labelledBy="filters-price-min-label"
+                  label="Prix minimum"
                   keyboardType="decimal-pad"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => priceMaxRef.current?.focus()}
                   placeholder="Min"
                   value={
                     filters.price_min !== undefined
@@ -262,9 +305,17 @@ export function AdvancedFiltersSheet({
                 />
               </View>
               <Text variant="muted">–</Text>
-              <View className="flex-1">
+              <View className="flex-1 gap-1">
+                <Label id="filters-price-max-label" className="sr-only">
+                  Prix maximum
+                </Label>
                 <Input
+                  ref={priceMaxRef}
+                  inputId="filters-price-max"
+                  labelledBy="filters-price-max-label"
+                  label="Prix maximum"
                   keyboardType="decimal-pad"
+                  returnKeyType="done"
                   placeholder="Max"
                   value={
                     filters.price_max !== undefined

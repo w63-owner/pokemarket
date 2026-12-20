@@ -46,6 +46,7 @@ import { useThemeColor } from "@/lib/theme-colors";
 import { haptic } from "@/lib/haptics";
 import { tapScale } from "@/lib/motion";
 import { env } from "@/lib/env";
+import { loginHref } from "@/lib/routes/return-to";
 
 export default function ListingScreen() {
   const { id: rawId } = useLocalSearchParams<{
@@ -165,10 +166,16 @@ export default function ListingScreen() {
     ? (CONDITION_LABELS[listing.condition as CardCondition] ??
       listing.condition)
     : null;
+  const reservedForViewer =
+    listing.status === "RESERVED" && !!user && listing.reserved_for === user.id;
+  const canBuy = listing.status === "ACTIVE" || reservedForViewer;
+  const priceBeforeShipping = reservedForViewer
+    ? (listing.reserved_price ?? listing.display_price ?? 0)
+    : (listing.display_price ?? 0);
 
   const handleContact = () => {
     if (!user) {
-      router.push("/(auth)/login");
+      router.push(loginHref(`/listing/${id}`));
       return;
     }
     if (user.id === listing.seller_id) return;
@@ -201,11 +208,12 @@ export default function ListingScreen() {
                   onPress={() => {
                     haptic("tap");
                     if (!user) {
-                      router.push("/(auth)/login");
+                      router.push(loginHref(`/listing/${id}`));
                       return;
                     }
                     toggleFavorite.mutate({ listingId: id, isFavorite });
                   }}
+                  disabled={toggleFavorite.isPending}
                   accessibilityLabel={
                     isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"
                   }
@@ -342,12 +350,25 @@ export default function ListingScreen() {
         className="border-t border-border bg-card"
       >
         <View className="px-4 py-3">
-          {!isOwner ? (
-            <View className="mb-2 flex-row items-center justify-center gap-1.5">
-              <ShieldCheck size={14} color={primary} />
-              <Text variant="caption">
-                Paiement sécurisé · Protection acheteur
-              </Text>
+          {!isOwner && canBuy ? (
+            <View className="mb-3 gap-1.5">
+              <View className="flex-row items-center gap-1.5">
+                <ShieldCheck size={15} color={primary} />
+                <Text variant="caption">
+                  Protection acheteur incluse dans le prix affiché
+                </Text>
+              </View>
+              <View className="flex-row items-end justify-between gap-3">
+                <Text variant="caption" className="flex-1">
+                  Livraison calculée selon l’adresse au paiement
+                </Text>
+                <View className="items-end">
+                  <Text variant="caption">Total avant livraison</Text>
+                  <Text className="font-bold">
+                    {formatPrice(priceBeforeShipping)}
+                  </Text>
+                </View>
+              </View>
             </View>
           ) : null}
           <ListingActions
@@ -372,20 +393,24 @@ function OverlayIconButton({
   onPress,
   accessibilityLabel,
   accessibilityState,
+  disabled,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
   accessibilityState?: AccessibilityState;
+  disabled?: boolean;
 }) {
   const theme = useEffectiveTheme();
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={accessibilityState}
+      className="h-12 w-12"
     >
       {({ pressed }) => (
         <MotiView
@@ -397,8 +422,8 @@ function OverlayIconButton({
               intensity={30}
               tint={theme === "dark" ? "dark" : "light"}
               style={{
-                height: 40,
-                width: 40,
+                height: 48,
+                width: 48,
                 borderRadius: 999,
                 alignItems: "center",
                 justifyContent: "center",
@@ -411,8 +436,8 @@ function OverlayIconButton({
           ) : (
             <View
               style={{
-                height: 40,
-                width: 40,
+                height: 48,
+                width: 48,
                 borderRadius: 999,
                 alignItems: "center",
                 justifyContent: "center",

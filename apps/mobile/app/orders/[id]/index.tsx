@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2,
   ChevronRight,
+  Clock3,
   ExternalLink,
   Hash,
   MessageCircle,
@@ -226,6 +227,43 @@ export default function PurchaseDetailScreen() {
             </View>
           ) : null}
 
+          {purchase.status === "PENDING_PAYMENT" && purchase.expiration_date ? (
+            <Card className="gap-2 border-warning/40 bg-warning/10">
+              <View className="flex-row items-start gap-2">
+                <Clock3 size={17} color={foreground} />
+                <View className="min-w-0 flex-1">
+                  <Text className="text-sm font-semibold">
+                    Paiement à finaliser
+                  </Text>
+                  <Text variant="muted" className="mt-1 text-sm">
+                    Échéance enregistrée :{" "}
+                    {formatLongDate(purchase.expiration_date)}
+                  </Text>
+                </View>
+              </View>
+            </Card>
+          ) : null}
+
+          {purchase.status === "PAID" ? (
+            <Card className="gap-2">
+              <View className="flex-row items-start gap-2">
+                <Package size={17} color={foreground} />
+                <View className="min-w-0 flex-1">
+                  <Text className="text-sm font-semibold">
+                    {user?.id === purchase.seller_id
+                      ? "Commande à expédier"
+                      : "Préparation de l’expédition"}
+                  </Text>
+                  <Text variant="muted" className="mt-1 text-sm">
+                    {user?.id === purchase.seller_id
+                      ? "Ajoutez le suivi dès que le colis est expédié."
+                      : "Le vendeur n’a pas encore indiqué que le colis est expédié."}
+                  </Text>
+                </View>
+              </View>
+            </Card>
+          ) : null}
+
           <Card className="gap-3">
             <View className="flex-row items-center gap-2">
               <Package size={16} color={foreground} />
@@ -322,19 +360,25 @@ export default function PurchaseDetailScreen() {
             </View>
           </Card>
 
-          {purchase.tracking_number ? (
+          {purchase.status === "SHIPPED" || purchase.tracking_number ? (
             <Card className="gap-3">
               <View className="flex-row items-center gap-2">
                 <Truck size={16} color={foreground} />
-                <Text className="text-sm font-semibold">Suivi</Text>
+                <Text className="text-sm font-semibold">Expédition</Text>
               </View>
               <View className="gap-2">
-                <View className="flex-row items-center gap-2">
-                  <Hash size={14} color={mutedForeground} />
-                  <Text className="font-mono text-sm" selectable>
-                    {purchase.tracking_number}
+                {purchase.tracking_number ? (
+                  <View className="flex-row items-center gap-2">
+                    <Hash size={14} color={mutedForeground} />
+                    <Text className="font-mono text-sm" selectable>
+                      {purchase.tracking_number}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text variant="muted" className="text-sm">
+                    Le colis est indiqué comme expédié, sans numéro de suivi.
                   </Text>
-                </View>
+                )}
                 {purchase.tracking_url ? (
                   <Pressable
                     onPress={() =>

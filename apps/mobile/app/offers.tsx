@@ -37,6 +37,11 @@ import {
   Avatar,
   Badge,
   Button,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Skeleton,
   Tabs,
   TabsContent,
@@ -46,12 +51,12 @@ import {
   toast,
 } from "@/components/ui";
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { EmptyState, ErrorState } from "@/components/shared";
+import { AuthRequired, EmptyState, ErrorState } from "@/components/shared";
 import { duration, fadeInUp, staggerDelay } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
 import { useThemeColors } from "@/lib/theme-colors";
 
-type StatusKey = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED";
+type StatusKey = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED";
 
 type StatusConfig = {
   label: string;
@@ -91,6 +96,12 @@ function useStatusConfig(): Record<StatusKey, StatusConfig> {
       Icon: Ban,
       iconColor: colors.mutedForeground,
     },
+    EXPIRED: {
+      label: "Expirée",
+      variant: "outline",
+      Icon: Clock,
+      iconColor: colors.mutedForeground,
+    },
   };
 }
 
@@ -100,7 +111,7 @@ function OfferStatusBadge({ status }: { status: string }) {
   const { Icon, iconColor, label, variant } = config;
 
   return (
-    <Badge variant={variant}>
+    <Badge variant={variant} accessibilityLabel={`Statut : ${label}`}>
       <View className="flex-row items-center gap-1">
         <Icon size={11} color={iconColor} />
         <Text
@@ -118,6 +129,43 @@ function OfferStatusBadge({ status }: { status: string }) {
         </Text>
       </View>
     </Badge>
+  );
+}
+
+export function getOfferTimingLabel(
+  status: string | null,
+  expiresAt: string | null,
+): string | null {
+  if (status === "ACCEPTED") {
+    return "Délai de paiement non communiqué";
+  }
+  if (!expiresAt || status !== "PENDING") return null;
+
+  const timestamp = new Date(expiresAt).getTime();
+  if (!Number.isFinite(timestamp)) return null;
+  return `Expiration ${formatRelativeDate(expiresAt)}`;
+}
+
+function OfferTiming({
+  status,
+  expiresAt,
+}: {
+  status: string | null;
+  expiresAt: string | null;
+}) {
+  const mutedForeground = useThemeColors().mutedForeground;
+  const label = getOfferTimingLabel(status, expiresAt);
+  if (!label) return null;
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={label}
+      className="mt-1.5 flex-row items-center gap-1.5"
+    >
+      <Clock size={12} color={mutedForeground} />
+      <Text className="text-[11px] text-muted-foreground">{label}</Text>
+    </View>
   );
 }
 
@@ -145,6 +193,8 @@ function CardThumbnail({
   return (
     <Pressable
       onPress={() => router.push(`/listing/${listingId}`)}
+      accessibilityRole="link"
+      accessibilityLabel="Voir l’annonce associée à l’offre"
       className="size-16 overflow-hidden rounded-lg bg-muted"
     >
       {uri ? (
@@ -163,7 +213,7 @@ function CardThumbnail({
   );
 }
 
-function ReceivedOfferCard({
+export function ReceivedOfferCard({
   offer,
   index,
 }: {
@@ -172,6 +222,7 @@ function ReceivedOfferCard({
 }) {
   const queryClient = useQueryClient();
   const colors = useThemeColors();
+  const [acceptConfirmationOpen, setAcceptConfirmationOpen] = useState(false);
 
   const invalidate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: queryKeys.offers.received() });
@@ -191,6 +242,7 @@ function ReceivedOfferCard({
         offer.conversation_id!,
       ),
     onSuccess: () => {
+      setAcceptConfirmationOpen(false);
       haptic("success");
       toast.success("Offre acceptée !");
       invalidate();
@@ -258,6 +310,7 @@ function ReceivedOfferCard({
               {formatRelativeDate(offer.created_at ?? "")}
             </Text>
           </View>
+          <OfferTiming status={offer.status} expiresAt={offer.expires_at} />
 
           {offer.status === "PENDING" ? (
             <View className="mt-2 flex-row gap-2">
@@ -265,7 +318,7 @@ function ReceivedOfferCard({
                 size="sm"
                 onPress={() => {
                   haptic("confirm");
-                  acceptMut.mutate();
+                  setAcceptConfirmationOpen(true);
                 }}
                 disabled={isMutating}
                 loading={acceptMut.isPending}
@@ -290,11 +343,42 @@ function ReceivedOfferCard({
           ) : null}
         </View>
       </View>
+      <Dialog
+        open={acceptConfirmationOpen}
+        onOpenChange={(open) => {
+          if (!acceptMut.isPending) setAcceptConfirmationOpen(open);
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Accepter cette offre ?</DialogTitle>
+          <DialogDescription>
+            L’annonce sera réservée à {offer.buyer.username} pour{" "}
+            {formatPrice(offer.offer_amount)}. Les autres offres en attente
+            seront refusées.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onPress={() => setAcceptConfirmationOpen(false)}
+            disabled={acceptMut.isPending}
+          >
+            Revenir
+          </Button>
+          <Button
+            onPress={() => acceptMut.mutate()}
+            loading={acceptMut.isPending}
+            accessibilityLabel="Confirmer l’acceptation de l’offre"
+          >
+            Confirmer
+          </Button>
+        </DialogFooter>
+      </Dialog>
     </MotiView>
   );
 }
 
-function SentOfferCard({
+export function SentOfferCard({
   offer,
   index,
 }: {
@@ -303,10 +387,12 @@ function SentOfferCard({
 }) {
   const queryClient = useQueryClient();
   const colors = useThemeColors();
+  const [cancelConfirmationOpen, setCancelConfirmationOpen] = useState(false);
 
   const cancelMut = useMutation({
     mutationFn: () => cancelOffer(offer.id, offer.conversation_id!),
     onSuccess: () => {
+      setCancelConfirmationOpen(false);
       haptic("success");
       toast.success("Offre annulée");
       queryClient.invalidateQueries({ queryKey: queryKeys.offers.sent() });
@@ -360,6 +446,7 @@ function SentOfferCard({
               {formatRelativeDate(offer.created_at ?? "")}
             </Text>
           </View>
+          <OfferTiming status={offer.status} expiresAt={offer.expires_at} />
 
           {offer.status === "PENDING" ? (
             <View className="mt-2 flex-row">
@@ -368,7 +455,7 @@ function SentOfferCard({
                 variant="outline"
                 onPress={() => {
                   haptic("confirm");
-                  cancelMut.mutate();
+                  setCancelConfirmationOpen(true);
                 }}
                 disabled={cancelMut.isPending}
                 loading={cancelMut.isPending}
@@ -386,7 +473,7 @@ function SentOfferCard({
                 variant="outline"
                 onPress={() => {
                   haptic("confirm");
-                  cancelMut.mutate();
+                  setCancelConfirmationOpen(true);
                 }}
                 disabled={cancelMut.isPending}
                 loading={cancelMut.isPending}
@@ -406,12 +493,44 @@ function SentOfferCard({
           ) : null}
         </View>
       </View>
+      <Dialog
+        open={cancelConfirmationOpen}
+        onOpenChange={(open) => {
+          if (!cancelMut.isPending) setCancelConfirmationOpen(open);
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Annuler cette offre ?</DialogTitle>
+          <DialogDescription>
+            {offer.status === "ACCEPTED"
+              ? "L’annonce ne sera plus réservée pour vous et pourra être achetée par une autre personne."
+              : "Votre offre sera retirée. Le vendeur ne pourra plus l’accepter."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onPress={() => setCancelConfirmationOpen(false)}
+            disabled={cancelMut.isPending}
+          >
+            Garder l’offre
+          </Button>
+          <Button
+            variant="destructive"
+            onPress={() => cancelMut.mutate()}
+            loading={cancelMut.isPending}
+            accessibilityLabel="Confirmer l’annulation de l’offre"
+          >
+            Annuler l’offre
+          </Button>
+        </DialogFooter>
+      </Dialog>
     </MotiView>
   );
 }
 
 export default function OffersScreen() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const colors = useThemeColors();
   const [tab, setTab] = useState<"received" | "sent">("received");
@@ -466,6 +585,33 @@ export default function OffersScreen() {
   const pendingSentCount =
     sent?.filter((o) => o.status === "PENDING").length ?? 0;
 
+  if (!user) {
+    return (
+      <View className="flex-1 bg-background">
+        <Stack.Screen options={{ headerShown: false }} />
+        <MobileHeader title="Mes offres" fallbackHref="/(tabs)/inbox" />
+        <SafeAreaView edges={["bottom"]} className="flex-1 px-4 pt-4">
+          {authLoading ? (
+            <View className="gap-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <OfferCardSkeleton key={i} />
+              ))}
+            </View>
+          ) : (
+            <View className="flex-1 items-center justify-center">
+              <AuthRequired
+                icon={<Tag size={28} color={colors.mutedForeground} />}
+                title="Connecte-toi pour voir tes offres"
+                description="Retrouve les offres reçues et envoyées depuis ton compte."
+                returnTo="/offers"
+              />
+            </View>
+          )}
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ headerShown: false }} />
@@ -475,8 +621,11 @@ export default function OffersScreen() {
       <SafeAreaView edges={["bottom"]} className="flex-1">
         <View className="px-4 pt-4">
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-            <TabsList>
-              <TabsTrigger value="received">
+            <TabsList accessibilityLabel="Catégories d’offres">
+              <TabsTrigger
+                value="received"
+                accessibilityLabel={`Offres reçues${pendingReceivedCount > 0 ? `, ${pendingReceivedCount} en attente` : ""}`}
+              >
                 <View className="flex-row items-center gap-1.5">
                   <Inbox size={14} color={colors.foreground} />
                   <Text className="text-sm font-medium">Reçues</Text>
@@ -489,7 +638,10 @@ export default function OffersScreen() {
                   ) : null}
                 </View>
               </TabsTrigger>
-              <TabsTrigger value="sent">
+              <TabsTrigger
+                value="sent"
+                accessibilityLabel={`Offres envoyées${pendingSentCount > 0 ? `, ${pendingSentCount} en attente` : ""}`}
+              >
                 <View className="flex-row items-center gap-1.5">
                   <Send size={14} color={colors.foreground} />
                   <Text className="text-sm font-medium">Envoyées</Text>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View, ActivityIndicator } from "react-native";
+import { Pressable, View, ActivityIndicator, TextInput } from "react-native";
 import { MapPin } from "lucide-react-native";
 import {
   COUNTRY_LABELS,
@@ -10,10 +10,12 @@ import { Input, Label, Select, Text } from "@/components/ui";
 import { useThemeColors } from "@/lib/theme-colors";
 
 type AddressFormProps = {
+  fullName: string;
   country: ShippingCountry;
   addressLine: string;
   city: string;
   postcode: string;
+  onFullNameChange: (value: string) => void;
   onCountryChange: (country: ShippingCountry) => void;
   onAddressLineChange: (value: string) => void;
   onCityChange: (value: string) => void;
@@ -25,6 +27,12 @@ type AddressSuggestion = {
   name: string;
   postcode: string;
   city: string;
+};
+
+type AddressApiResponse = {
+  features?: {
+    properties: AddressSuggestion;
+  }[];
 };
 
 const ADDRESS_API_URL = "https://api-adresse.data.gouv.fr/search";
@@ -39,10 +47,12 @@ const ADDRESS_API_URL = "https://api-adresse.data.gouv.fr/search";
  * a ScrollView). For other countries, falls back to a plain input.
  */
 export function AddressForm({
+  fullName,
   country,
   addressLine,
   city,
   postcode,
+  onFullNameChange,
   onCountryChange,
   onAddressLineChange,
   onCityChange,
@@ -52,6 +62,9 @@ export function AddressForm({
   const [isFetching, setIsFetching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressFetchRef = useRef(false);
+  const addressRef = useRef<TextInput>(null);
+  const postcodeRef = useRef<TextInput>(null);
+  const cityRef = useRef<TextInput>(null);
   const colors = useThemeColors();
 
   useEffect(() => {
@@ -74,20 +87,17 @@ export function AddressForm({
     const url = `${ADDRESS_API_URL}?q=${encodeURIComponent(query)}&limit=5&type=housenumber&autocomplete=1`;
     fetch(url)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+      .then((data: AddressApiResponse | null) => {
         if (!data?.features) {
           setSuggestions([]);
           return;
         }
-        const results: AddressSuggestion[] = data.features.map(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (f: any) => ({
-            label: f.properties.label,
-            name: f.properties.name,
-            postcode: f.properties.postcode,
-            city: f.properties.city,
-          }),
-        );
+        const results: AddressSuggestion[] = data.features.map((f) => ({
+          label: f.properties.label,
+          name: f.properties.name,
+          postcode: f.properties.postcode,
+          city: f.properties.city,
+        }));
         setSuggestions(results);
       })
       .catch(() => setSuggestions([]))
@@ -115,8 +125,30 @@ export function AddressForm({
   return (
     <View className="gap-3">
       <View className="gap-1.5">
-        <Label>Pays</Label>
+        <Label id="shipping-name-label">Nom complet du destinataire</Label>
+        <Input
+          inputId="shipping-name"
+          labelledBy="shipping-name-label"
+          label="Nom complet du destinataire"
+          aria-required
+          value={fullName}
+          onChangeText={onFullNameChange}
+          placeholder="Prénom Nom"
+          autoComplete="name"
+          textContentType="name"
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => addressRef.current?.focus()}
+        />
+      </View>
+
+      <View className="gap-1.5">
+        <Label id="shipping-country-label">Pays</Label>
         <Select
+          selectId="shipping-country"
+          labelledBy="shipping-country-label"
+          accessibilityLabel="Pays de livraison"
+          accessibilityHint="Ouvre la liste des pays disponibles."
           value={country}
           onValueChange={(v) => onCountryChange(v as ShippingCountry)}
           options={countryOptions}
@@ -125,13 +157,27 @@ export function AddressForm({
       </View>
 
       <View className="gap-1.5">
-        <Label>Adresse</Label>
+        <Label id="shipping-address-label">Adresse</Label>
         <View className="relative">
           <Input
+            ref={addressRef}
+            inputId="shipping-address"
+            labelledBy="shipping-address-label"
+            label="Adresse"
+            hint={
+              country === "FR"
+                ? "Saisis au moins 3 caractères pour afficher des suggestions."
+                : undefined
+            }
+            aria-required
             value={addressLine}
             onChangeText={handleAddressChange}
             placeholder="12 rue de la Pokéball"
             autoComplete="street-address"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => postcodeRef.current?.focus()}
+            accessibilityState={{ busy: isFetching }}
           />
           {isFetching ? (
             <View className="absolute right-3 top-3.5">
@@ -146,7 +192,10 @@ export function AddressForm({
               <Pressable
                 key={s.label}
                 onPress={() => handlePickSuggestion(s)}
-                className="flex-row items-center gap-2.5 px-3 py-3 active:bg-muted"
+                accessibilityRole="button"
+                accessibilityLabel={s.label}
+                accessibilityHint="Remplit l’adresse, la ville et le code postal."
+                className="min-h-12 flex-row items-center gap-2.5 px-3 py-3 active:bg-muted"
               >
                 <MapPin size={16} color={colors.mutedForeground} />
                 <Text className="flex-1 text-sm" numberOfLines={1}>
@@ -160,22 +209,36 @@ export function AddressForm({
 
       <View className="flex-row gap-3">
         <View className="flex-1 gap-1.5">
-          <Label>Code postal</Label>
+          <Label id="shipping-postcode-label">Code postal</Label>
           <Input
+            ref={postcodeRef}
+            inputId="shipping-postcode"
+            labelledBy="shipping-postcode-label"
+            label="Code postal"
+            aria-required
             value={postcode}
             onChangeText={onPostcodeChange}
             placeholder="75001"
             keyboardType="number-pad"
             autoComplete="postal-code"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => cityRef.current?.focus()}
           />
         </View>
         <View className="flex-1 gap-1.5">
-          <Label>Ville</Label>
+          <Label id="shipping-city-label">Ville</Label>
           <Input
+            ref={cityRef}
+            inputId="shipping-city"
+            labelledBy="shipping-city-label"
+            label="Ville"
+            aria-required
             value={city}
             onChangeText={onCityChange}
             placeholder="Paris"
             autoComplete="postal-address-locality"
+            returnKeyType="done"
           />
         </View>
       </View>

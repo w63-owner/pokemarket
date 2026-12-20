@@ -19,7 +19,10 @@ import {
   upsertNotificationPreference,
   type NotificationPrefCategory,
 } from "@/lib/api/notification-preferences";
-import { registerPushToken, unregisterPushToken } from "@/lib/notifications";
+import {
+  registerPushToken,
+  unregisterPushToken,
+} from "@/lib/notifications/platform";
 import { Card, Skeleton, Switch, Text, toast } from "@/components/ui";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { useAuth } from "@/hooks/use-auth";
@@ -126,6 +129,11 @@ export default function NotificationsScreen() {
   });
 
   const refreshPermissions = useCallback(async () => {
+    if (Platform.OS === "web") {
+      setStatus("unsupported");
+      return;
+    }
+
     try {
       const { status: perm } = await Notifications.getPermissionsAsync();
       if (perm === "granted") setStatus("granted");
@@ -215,12 +223,27 @@ export default function NotificationsScreen() {
                       ? "Activées sur cet appareil"
                       : status === "denied"
                         ? "Bloquées par les réglages système"
-                        : "Recevez les alertes en temps réel"}
+                        : status === "unsupported"
+                          ? "Disponibles uniquement dans l’application mobile"
+                          : "Recevez les alertes en temps réel"}
                   </Text>
                 </View>
                 <Switch
                   checked={status === "granted"}
                   onCheckedChange={handlePushToggle}
+                  accessibilityLabel="Notifications push"
+                  accessibilityHint={
+                    status === "denied"
+                      ? "Autorisez les notifications dans les réglages système."
+                      : "Active ou désactive les notifications sur cet appareil."
+                  }
+                  accessibilityValue={{
+                    text: togglingPush
+                      ? "Modification en cours"
+                      : status === "granted"
+                        ? "Activées"
+                        : "Désactivées",
+                  }}
                   disabled={
                     togglingPush ||
                     status === "denied" ||
@@ -232,7 +255,11 @@ export default function NotificationsScreen() {
 
             {prefsError ? (
               <Card>
-                <Text className="text-sm text-destructive">
+                <Text
+                  className="text-sm text-destructive"
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="assertive"
+                >
                   Impossible de charger vos préférences. Elles sont réappliquées
                   automatiquement à la prochaine connexion.
                 </Text>
@@ -247,7 +274,9 @@ export default function NotificationsScreen() {
                 </Text>
                 <Pressable
                   onPress={() => Linking.openSettings()}
-                  className="mt-3 self-start rounded-full bg-primary px-4 py-2 active:opacity-80"
+                  accessibilityRole="button"
+                  accessibilityHint="Ouvre les réglages système de l’application."
+                  className="mt-3 min-h-12 justify-center self-start rounded-full bg-primary px-4 py-2 active:opacity-80"
                 >
                   <Text className="font-semibold text-white">
                     Ouvrir les réglages
@@ -289,6 +318,8 @@ export default function NotificationsScreen() {
                           </Text>
                         </View>
                         <Switch
+                          accessibilityLabel={meta.label}
+                          accessibilityHint={meta.description}
                           checked={
                             status === "granted" ? displayPrefs[key] : false
                           }
@@ -314,7 +345,9 @@ export default function NotificationsScreen() {
               Plateforme :{" "}
               {Platform.OS === "ios"
                 ? "iOS (APNs via Expo)"
-                : "Android (FCM via Expo)"}
+                : Platform.OS === "android"
+                  ? "Android (FCM via Expo)"
+                  : "Aperçu web — notifications push indisponibles"}
             </Text>
           </>
         )}

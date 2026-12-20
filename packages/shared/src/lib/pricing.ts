@@ -88,6 +88,45 @@ export function calcTotalBuyer(
   return roundToCents(displayPrice + shippingCost);
 }
 
+export type PriceBreakdown = {
+  sellerAmount: number;
+  buyerProtectionFee: number;
+  shippingCost: number;
+  total: number;
+};
+
+/**
+ * Produces the complete buyer-facing price identity:
+ * seller + protection + shipping = total.
+ *
+ * `displayPrice` already includes buyer protection. Keeping this calculation
+ * in one helper prevents UIs from visually adding protection twice while
+ * charging only the display price.
+ */
+export function calcPriceBreakdown(
+  displayPrice: number,
+  shippingCost: number,
+): PriceBreakdown {
+  if (
+    !Number.isFinite(displayPrice) ||
+    displayPrice < 0 ||
+    !Number.isFinite(shippingCost) ||
+    shippingCost < 0
+  ) {
+    throw new RangeError("Price amounts must be finite and non-negative");
+  }
+
+  const sellerAmount = calcPriceSeller(displayPrice);
+  const buyerProtectionFee = calcFeeAmount(displayPrice, sellerAmount);
+
+  return {
+    sellerAmount,
+    buyerProtectionFee,
+    shippingCost: roundToCents(shippingCost),
+    total: calcTotalBuyer(displayPrice, shippingCost),
+  };
+}
+
 /**
  * Parse a user-entered EUR amount with either a comma or a point separator.
  */

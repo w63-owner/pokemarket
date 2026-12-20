@@ -18,6 +18,7 @@ import {
   Scale,
   ShieldCheck,
   Sun,
+  Tag,
   TrendingUp,
   User as UserIcon,
   Wallet,
@@ -49,6 +50,7 @@ import { useThemeColor } from "@/lib/theme-colors";
 const accountItems = [
   { icon: UserIcon, label: "Mon profil", href: "/profile/edit" },
   { icon: ListChecks, label: "Mes annonces", href: "/profile/listings" },
+  { icon: Tag, label: "Mes offres", href: "/offers" },
   { icon: Heart, label: "Favoris", href: "/favorites" },
   {
     icon: Receipt,

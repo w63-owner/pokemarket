@@ -77,6 +77,15 @@ export function ConversationListItem({
   const hasUnread = unread_count > 0;
   const preview = formatMessagePreview(last_message, currentUserId);
   const reduceMotion = useReducedMotionSafe();
+  const unreadLabel = hasUnread
+    ? `${unread_count > 99 ? "plus de 99" : unread_count} message${unread_count > 1 ? "s" : ""} non lu${unread_count > 1 ? "s" : ""}`
+    : "aucun message non lu";
+  const conversationLabel = [
+    `Conversation avec ${other_user.username}`,
+    listing.title,
+    unreadLabel,
+    preview,
+  ].join(", ");
 
   return (
     <MotiView
@@ -90,6 +99,9 @@ export function ConversationListItem({
     >
       <Pressable
         onPress={() => router.push(`/inbox/${conversation.id}`)}
+        accessibilityRole="button"
+        accessibilityLabel={conversationLabel}
+        accessibilityHint="Ouvre la conversation"
         className={cn("active:bg-muted/60", hasUnread && "bg-muted/30")}
       >
         {({ pressed }) => (
@@ -104,7 +116,7 @@ export function ConversationListItem({
               paddingVertical: 12,
             }}
           >
-            <View className="relative">
+            <View className="relative" accessible={false}>
               <View className="size-12 overflow-hidden rounded-xl border border-border bg-muted">
                 {listing.cover_image_url ? (
                   <Image
@@ -116,7 +128,10 @@ export function ConversationListItem({
                 ) : null}
               </View>
               {hasUnread ? (
-                <View className="absolute -right-1 -top-1 size-2.5 rounded-full bg-primary" />
+                <View
+                  accessible={false}
+                  className="absolute -right-1 -top-1 size-2.5 rounded-full bg-primary"
+                />
               ) : null}
             </View>
 
@@ -164,7 +179,10 @@ export function ConversationListItem({
               </View>
 
               {hasUnread ? (
-                <View className="mt-1 flex-row items-center justify-end">
+                <View
+                  accessible={false}
+                  className="mt-1 flex-row items-center justify-end"
+                >
                   <View className="h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5">
                     <Text className="text-[10px] font-bold text-primary-foreground">
                       {unread_count > 99 ? "99+" : unread_count}

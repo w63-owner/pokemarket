@@ -1,11 +1,20 @@
-import { FALLBACK_SHIPPING_COST } from "@deckdealr/shared";
+import type { ShippingCountry, ShippingEstimate } from "@deckdealr/shared";
+import { api } from "./client";
 
 /**
- * Returns the temporary flat shipping cost used on mobile and web.
+ * Fetches the server-calculated shipping estimate used at checkout.
+ *
+ * This is a configured estimate, not a live carrier quote. The checkout POST
+ * recalculates it before creating the PaymentIntent.
  */
 export async function fetchShippingCost(
-  _destCountry: string,
-  _weightClass: string,
-): Promise<number> {
-  return FALLBACK_SHIPPING_COST;
+  listingId: string,
+  destCountry: ShippingCountry,
+): Promise<ShippingEstimate> {
+  return api.get<ShippingEstimate>("/api/checkout", {
+    searchParams: {
+      listing_id: listingId,
+      shipping_country: destCountry,
+    },
+  });
 }

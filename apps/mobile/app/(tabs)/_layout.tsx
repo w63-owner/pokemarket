@@ -99,7 +99,7 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   // per-tab `MotiView` that mounted/unmounted with `isFocused`). This
   // gives us a single Animated.View that physically slides between tabs
   // — visually equivalent to the web's framer-motion `layoutId`.
-  const tabLayoutsRef = useRef<Array<{ x: number; width: number } | null>>(
+  const tabLayoutsRef = useRef<({ x: number; width: number } | null)[]>(
     Array.from({ length: TABS.length }, () => null),
   );
   const layoutsBumpVersion = useSharedValue(0);
@@ -223,6 +223,10 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
                 ? "99+"
                 : String(unreadCount)
               : null;
+            const accessibilityLabel =
+              tab.name === "inbox" && showBadge
+                ? `${tab.label}, ${unreadCount} message${unreadCount > 1 ? "s" : ""} non lu${unreadCount > 1 ? "s" : ""}`
+                : tab.label;
 
             const onPress = () => {
               const event = navigation.emit({
@@ -230,6 +234,9 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
                 target: route.key,
                 canPreventDefault: true,
               });
+              // Emitting tabPress even for the focused route preserves the
+              // standard React Navigation re-tap contract (including
+              // useScrollToTop listeners) without remounting the screen.
               if (!isFocused && !event.defaultPrevented) {
                 navigation.navigate(route.name, route.params);
               }
@@ -245,13 +252,19 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             return (
               <Pressable
                 key={tab.name}
-                accessibilityRole="button"
-                accessibilityState={isFocused ? { selected: true } : {}}
-                accessibilityLabel={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isFocused }}
+                accessibilityValue={{
+                  text: `${index + 1} sur ${visibleTabs.length}`,
+                }}
+                accessibilityLabel={accessibilityLabel}
+                accessibilityHint={
+                  isFocused ? "Onglet actif." : `Ouvre l'onglet ${tab.label}.`
+                }
                 onPress={onPress}
                 onLongPress={onLongPress}
                 onLayout={handleTabLayout(index)}
-                className="relative flex-1 items-center justify-start pb-1 pt-2"
+                className="relative min-h-14 flex-1 items-center justify-start pb-1 pt-2"
               >
                 <MotiView
                   animate={{ scale: isFocused ? 1 : 0.94 }}
@@ -265,7 +278,8 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
                   />
                   {badgeValue !== null && (
                     <Animated.View
-                      accessibilityLabel={`${unreadCount} message${unreadCount > 1 ? "s" : ""} non lu${unreadCount > 1 ? "s" : ""}`}
+                      accessible={false}
+                      importantForAccessibility="no-hide-descendants"
                       style={[
                         {
                           position: "absolute",
@@ -298,7 +312,8 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
+                    lineHeight: 16,
                     fontWeight: "500",
                     color: tintColor,
                     marginTop: 2,

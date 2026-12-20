@@ -5,7 +5,7 @@ import type { Listing } from "@deckdealr/shared";
 import { formatPrice } from "@deckdealr/shared";
 
 import { Badge, Button } from "@/components/ui";
-import { spring } from "@/lib/motion";
+import { spring, useReducedMotionSafe } from "@/lib/motion";
 
 type Props = {
   listing: Listing;
@@ -28,15 +28,24 @@ export function ListingActions({
   onContact,
   contactLoading = false,
 }: Props) {
+  const reduceMotion = useReducedMotionSafe();
   const isOwner = !!viewerId && viewerId === listing.seller_id;
   const status = listing.status;
   const reservedFor = listing.reserved_for;
 
   return (
     <MotiView
-      from={{ opacity: 0, translateY: 24 }}
+      from={
+        reduceMotion
+          ? { opacity: 1, translateY: 0 }
+          : { opacity: 0, translateY: 24 }
+      }
       animate={{ opacity: 1, translateY: 0 }}
-      transition={{ ...spring.gentle, delay: 100 }}
+      transition={
+        reduceMotion
+          ? { type: "timing", duration: 0 }
+          : { ...spring.gentle, delay: 100 }
+      }
     >
       {renderInner({
         listing,

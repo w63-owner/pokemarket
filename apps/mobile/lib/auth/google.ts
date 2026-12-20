@@ -112,3 +112,15 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
     };
   }
 }
+
+export async function signOutFromGoogle(): Promise<void> {
+  const configurationError = configureGoogleSignIn();
+  if (configurationError) return;
+
+  try {
+    await GoogleSignin.signOut();
+  } catch {
+    // Google may have no active native session (for example after password
+    // authentication). App logout must still complete in that case.
+  }
+}

@@ -1,13 +1,20 @@
 import { router } from "expo-router";
+import { loginHref } from "@/lib/routes/return-to";
 import { EmptyState } from "./empty-state";
 
 type Props = {
   icon: React.ReactNode;
   title: string;
   description: string;
+  returnTo?: string;
 };
 
-export function AuthRequired({ icon, title, description }: Props) {
+export function AuthRequired({
+  icon,
+  title,
+  description,
+  returnTo = "/(tabs)",
+}: Props) {
   return (
     <EmptyState
       icon={icon}
@@ -15,7 +22,7 @@ export function AuthRequired({ icon, title, description }: Props) {
       description={description}
       action={{
         label: "Se connecter",
-        onPress: () => router.push("/(auth)/login"),
+        onPress: () => router.push(loginHref(returnTo)),
       }}
     />
   );

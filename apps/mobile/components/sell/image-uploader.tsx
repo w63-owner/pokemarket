@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   View,
   type LayoutChangeEvent,
@@ -76,6 +77,7 @@ function ImageSlot({
   onOpenCamera,
   onPickFromGallery,
   onRemove,
+  removing,
 }: {
   label: string;
   state: SlotState;
@@ -83,6 +85,7 @@ function ImageSlot({
   onOpenCamera: () => void;
   onPickFromGallery: () => void;
   onRemove: () => void;
+  removing: boolean;
 }) {
   const [layout, setLayout] = useState<{ width: number; height: number }>({
     width: 0,
@@ -97,7 +100,7 @@ function ImageSlot({
   }, []);
 
   const hasImage = !!state.publicUrl;
-  const isInteractive = !disabled && !state.uploading;
+  const isInteractive = !disabled && !state.uploading && !removing;
   const colors = useThemeColors();
 
   return (
@@ -116,7 +119,7 @@ function ImageSlot({
         )}
       >
         <AnimatePresence>
-          {state.uploading ? (
+          {state.uploading || removing ? (
             <MotiView
               key="uploading"
               from={{ opacity: 0 }}
@@ -126,7 +129,9 @@ function ImageSlot({
               className="items-center justify-center gap-2"
             >
               <ActivityIndicator color={colors.primary} />
-              <Text variant="caption">Compression & upload…</Text>
+              <Text variant="caption">
+                {removing ? "Suppression…" : "Compression & upload…"}
+              </Text>
             </MotiView>
           ) : hasImage ? (
             <MotiView
@@ -145,6 +150,7 @@ function ImageSlot({
               />
               <Pressable
                 onPress={onRemove}
+                disabled={!isInteractive}
                 hitSlop={8}
                 style={{
                   position: "absolute",
@@ -157,11 +163,15 @@ function ImageSlot({
                   borderRadius: 16,
                   backgroundColor: "rgba(0,0,0,0.55)",
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Supprimer la photo ${label.toLowerCase()}`}
+                accessibilityState={{ disabled: !isInteractive }}
               >
                 <Trash2 size={16} color="#fff" />
               </Pressable>
               <Pressable
                 onPress={onOpenCamera}
+                disabled={!isInteractive}
                 hitSlop={8}
                 style={{
                   position: "absolute",
@@ -172,6 +182,9 @@ function ImageSlot({
                   borderRadius: 999,
                   backgroundColor: "rgba(0,0,0,0.6)",
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Remplacer la photo ${label.toLowerCase()}`}
+                accessibilityState={{ disabled: !isInteractive }}
               >
                 <Text className="text-xs font-medium text-white">
                   Remplacer
@@ -192,6 +205,9 @@ function ImageSlot({
                 disabled={!isInteractive}
                 hitSlop={8}
                 className="h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 active:bg-primary/25"
+                accessibilityRole="button"
+                accessibilityLabel={`Prendre la photo ${label.toLowerCase()}`}
+                accessibilityState={{ disabled: !isInteractive }}
               >
                 <Camera size={26} color={colors.primary} />
               </Pressable>
@@ -201,6 +217,9 @@ function ImageSlot({
                 disabled={!isInteractive}
                 hitSlop={8}
                 className="mt-1 flex-row items-center gap-1.5"
+                accessibilityRole="button"
+                accessibilityLabel={`Choisir la photo ${label.toLowerCase()} dans la galerie`}
+                accessibilityState={{ disabled: !isInteractive }}
               >
                 <FolderOpen size={14} color={colors.mutedForeground} />
                 <Text variant="caption">Choisir un fichier</Text>
@@ -239,6 +258,7 @@ export function ImageUploader({
       : EMPTY_SLOT,
   );
   const [cameraTarget, setCameraTarget] = useState<SlotKind | null>(null);
+  const [removingTarget, setRemovingTarget] = useState<SlotKind | null>(null);
 
   // Keep parent in sync once on mount when initial values were provided.
   const notifiedRef = useRef(false);
@@ -363,19 +383,51 @@ export function ImageUploader({
   const handleRemove = useCallback(
     async (kind: SlotKind) => {
       const current = kind === "cover" ? cover : back;
-      if (current.storagePath) {
-        await removeListingImage(current.storagePath);
-      }
-      const next = EMPTY_SLOT;
-      if (kind === "cover") {
-        setCover(next);
-        notify(next, back);
-      } else {
-        setBack(next);
-        notify(cover, next);
+      setRemovingTarget(kind);
+      try {
+        if (current.storagePath) {
+          await removeListingImage(current.storagePath);
+        }
+        const next = EMPTY_SLOT;
+        if (kind === "cover") {
+          setCover(next);
+          notify(next, back);
+        } else {
+          setBack(next);
+          notify(cover, next);
+        }
+        toast.success("Photo supprimée");
+      } catch (err) {
+        toast.error(
+          "Suppression impossible",
+          err instanceof Error ? err.message : "Veuillez réessayer.",
+        );
+      } finally {
+        setRemovingTarget(null);
       }
     },
     [back, cover, notify],
+  );
+
+  const confirmRemove = useCallback(
+    (kind: SlotKind) => {
+      const label = kind === "cover" ? "recto" : "verso";
+      Alert.alert(
+        `Supprimer la photo ${label} ?`,
+        "Cette action retirera définitivement la photo de l’annonce.",
+        [
+          { text: "Annuler", style: "cancel" },
+          {
+            text: "Supprimer",
+            style: "destructive",
+            onPress: () => {
+              void handleRemove(kind);
+            },
+          },
+        ],
+      );
+    },
+    [handleRemove],
   );
 
   return (
@@ -389,18 +441,20 @@ export function ImageUploader({
         <ImageSlot
           label="Recto"
           state={cover}
-          disabled={back.uploading}
+          disabled={back.uploading || removingTarget !== null}
+          removing={removingTarget === "cover"}
           onOpenCamera={() => setCameraTarget("cover")}
           onPickFromGallery={() => handlePickFromGallery("cover")}
-          onRemove={() => handleRemove("cover")}
+          onRemove={() => confirmRemove("cover")}
         />
         <ImageSlot
           label="Verso"
           state={back}
-          disabled={cover.uploading}
+          disabled={cover.uploading || removingTarget !== null}
+          removing={removingTarget === "back"}
           onOpenCamera={() => setCameraTarget("back")}
           onPickFromGallery={() => handlePickFromGallery("back")}
-          onRemove={() => handleRemove("back")}
+          onRemove={() => confirmRemove("back")}
         />
       </View>
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { createElement, isValidElement, useCallback, useMemo } from "react";
 import { RefreshControl, useWindowDimensions, View } from "react-native";
 import { FlashList, type ListRenderItemInfo } from "@shopify/flash-list";
 import { MotiView } from "moti";
@@ -183,6 +183,34 @@ export function FeedGrid({
     );
   };
 
+  const renderHeader = () => (
+    <>
+      {error && data.length > 0 ? (
+        <View className="mb-3 gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+          <View className="flex-row items-start gap-3">
+            <AlertCircle size={20} color={destructive} />
+            <View className="min-w-0 flex-1 gap-1">
+              <Text className="font-semibold text-destructive">
+                Actualisation impossible
+              </Text>
+              <Text variant="caption">{error.message}</Text>
+            </View>
+          </View>
+          {error.onRetry ? (
+            <Button variant="outline" onPress={error.onRetry}>
+              Réessayer
+            </Button>
+          ) : null}
+        </View>
+      ) : null}
+      {isValidElement(ListHeaderComponent)
+        ? ListHeaderComponent
+        : ListHeaderComponent
+          ? createElement(ListHeaderComponent)
+          : null}
+    </>
+  );
+
   return (
     <FlashList
       data={data}
@@ -190,7 +218,7 @@ export function FeedGrid({
       keyExtractor={(item) => item.id}
       contentContainerStyle={{ padding: ITEM_GUTTER }}
       ItemSeparatorComponent={() => <View style={{ height: ITEM_GUTTER }} />}
-      ListHeaderComponent={ListHeaderComponent}
+      ListHeaderComponent={renderHeader}
       ListEmptyComponent={renderEmpty}
       ListFooterComponent={renderFooter}
       refreshControl={

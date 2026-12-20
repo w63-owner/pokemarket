@@ -1,5 +1,11 @@
 import { useEffect, useRef } from "react";
-import { Dimensions, Pressable, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Dimensions,
+  Platform,
+  Pressable,
+  View,
+} from "react-native";
 import { create } from "zustand";
 import { AnimatePresence, MotiView } from "moti";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,7 +27,7 @@ import {
 
 import { Text } from "./text";
 import { useThemeColors, type ThemeColorName } from "@/lib/theme-colors";
-import { duration, spring } from "@/lib/motion";
+import { duration, spring, useReducedMotionSafe } from "@/lib/motion";
 
 // ─── Variant model ───────────────────────────────────────────────────────────
 
@@ -191,6 +197,7 @@ function ToastRow({
   const colors = useThemeColors();
   const Icon = ICON_MAP[item.type];
   const accent = colors[ACCENT_TOKEN[item.type]];
+  const reduceMotion = useReducedMotionSafe();
 
   const translateX = useSharedValue(0);
   const dismissed = useRef(false);
@@ -209,6 +216,15 @@ function ToastRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.duration]);
 
+  useEffect(() => {
+    const announcement = [item.title, item.description]
+      .filter(Boolean)
+      .join(". ");
+    if (Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibility(announcement);
+    }
+  }, [item.description, item.title]);
+
   const pan = Gesture.Pan()
     .activeOffsetX([-10, 10])
     .onUpdate((e) => {
@@ -220,15 +236,19 @@ function ToastRow({
         Math.abs(e.velocityX) > SWIPE_DISMISS_VELOCITY;
       if (shouldDismiss) {
         const sign = translateX.value >= 0 ? 1 : -1;
-        translateX.value = withTiming(
-          SCREEN_WIDTH * sign,
-          { duration: duration.fast },
-          (finished) => {
-            if (finished) runOnJS(dismissOnce)();
-          },
-        );
+        if (reduceMotion) {
+          runOnJS(dismissOnce)();
+        } else {
+          translateX.value = withTiming(
+            SCREEN_WIDTH * sign,
+            { duration: duration.fast },
+            (finished) => {
+              if (finished) runOnJS(dismissOnce)();
+            },
+          );
+        }
       } else {
-        translateX.value = withSpring(0, SNAPBACK_SPRING);
+        translateX.value = reduceMotion ? 0 : withSpring(0, SNAPBACK_SPRING);
       }
     });
 
@@ -242,15 +262,28 @@ function ToastRow({
 
   return (
     <MotiView
-      from={{ opacity: 0, translateY: 20 }}
+      from={
+        reduceMotion
+          ? { opacity: 1, translateY: 0 }
+          : { opacity: 0, translateY: 20 }
+      }
       animate={{ opacity: 1, translateY: 0 }}
-      exit={{ opacity: 0, translateY: 20 }}
-      transition={{ type: "timing", duration: duration.fast }}
+      exit={
+        reduceMotion
+          ? { opacity: 1, translateY: 0 }
+          : { opacity: 0, translateY: 20 }
+      }
+      transition={{
+        type: "timing",
+        duration: reduceMotion ? 0 : duration.fast,
+      }}
       className="mb-2"
     >
       <GestureDetector gesture={pan}>
         <Animated.View
           style={animatedStyle}
+          accessibilityRole={Platform.OS === "android" ? "alert" : undefined}
+          accessibilityLiveRegion="assertive"
           className="flex-row items-start gap-3 rounded-xl border border-border bg-card p-3 shadow"
         >
           {Icon ? (
@@ -274,9 +307,10 @@ function ToastRow({
                 item.action!.onPress();
                 dismissOnce();
               }}
-              hitSlop={8}
+              hitSlop={14}
               accessibilityRole="button"
               accessibilityLabel={item.action.label}
+              className="min-h-12 justify-center"
             >
               <Text className="text-sm font-semibold" style={{ color: accent }}>
                 {item.action.label}
@@ -285,9 +319,10 @@ function ToastRow({
           ) : (
             <Pressable
               onPress={dismissOnce}
-              hitSlop={8}
+              hitSlop={16}
               accessibilityRole="button"
               accessibilityLabel="Fermer"
+              className="min-h-12 justify-center"
             >
               <X size={16} color={colors.mutedForeground} />
             </Pressable>

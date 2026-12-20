@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Pressable } from "react-native";
 import { ChevronDown, Check } from "lucide-react-native";
 import { Sheet, SheetScrollView } from "./sheet";
@@ -16,6 +16,10 @@ type Props = {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  selectId?: string;
+  labelledBy?: string;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
   /**
    * Optional header rendered at the top of the picker Sheet. Mirrors the
    * field's `<Label>` so users keep their bearings after the sheet
@@ -33,8 +37,14 @@ export function Select({
   disabled,
   className,
   title,
+  selectId,
+  labelledBy,
+  accessibilityLabel,
+  accessibilityHint,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const generatedId = useId().replace(/:/g, "");
+  const resolvedId = selectId ?? `${generatedId}-select`;
   const selected = options.find((o) => o.value === value);
   const mutedForeground = useThemeColor("mutedForeground");
   const primary = useThemeColor("primary");
@@ -44,6 +54,15 @@ export function Select({
       <Pressable
         onPress={() => setOpen(true)}
         disabled={disabled}
+        nativeID={resolvedId}
+        accessibilityRole="combobox"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityHint={accessibilityHint}
+        accessibilityLabelledBy={labelledBy}
+        accessibilityState={{ disabled: !!disabled, expanded: open }}
+        accessibilityValue={{
+          text: selected?.label ?? placeholder,
+        }}
         className={cn(
           "h-12 flex-row items-center justify-between rounded-xl border border-border bg-background px-4",
           disabled && "opacity-50",
@@ -60,7 +79,12 @@ export function Select({
 
       <Sheet open={open} onOpenChange={setOpen} snapPoints={["50%", "75%"]}>
         {title ? (
-          <Text variant="h4" className="mb-2 mt-1">
+          <Text
+            nativeID={`${resolvedId}-title`}
+            accessibilityRole="header"
+            variant="h4"
+            className="mb-2 mt-1"
+          >
             {title}
           </Text>
         ) : null}
@@ -70,12 +94,18 @@ export function Select({
             return (
               <Pressable
                 key={opt.value}
+                nativeID={`${resolvedId}-option-${opt.value}`}
                 onPress={() => {
                   haptic("select");
                   onValueChange(opt.value);
                   setOpen(false);
                 }}
-                className="flex-row items-center justify-between py-3"
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isActive, checked: isActive }}
+                accessibilityValue={{
+                  text: isActive ? "Sélectionné" : "Non sélectionné",
+                }}
+                className="min-h-12 flex-row items-center justify-between py-3"
               >
                 <Text className={isActive ? "font-semibold" : ""}>
                   {opt.label}

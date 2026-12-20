@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
   KeyboardAvoidingView,
@@ -15,7 +15,6 @@ import {
   calcTotalBuyer,
   FEATURE_FLAGS,
   formatPrice,
-  LIMITS,
   SHIPPING_COUNTRIES,
   type ShippingCountry,
 } from "@deckdealr/shared";
@@ -30,7 +29,6 @@ import { useThemeColors } from "@/lib/theme-colors";
 import { Button, FormScrollView, Skeleton, Text, toast } from "@/components/ui";
 import { MobileHeader } from "@/components/layout";
 import { OrderSummary } from "@/components/checkout/order-summary";
-import { CountdownTimer } from "@/components/checkout/countdown-timer";
 import { AddressForm } from "@/components/checkout/address-form";
 import { FeatureGate } from "@/components/feature-flags/feature-gate";
 
@@ -43,7 +41,12 @@ function isSupportedCountry(value: string | null): value is ShippingCountry {
 function CheckoutContent() {
   const { listingId } = useLocalSearchParams<{ listingId: string }>();
   const { user, loading: authLoading } = useAuth();
-  const { data: listing, isLoading: listingLoading } = useListing(listingId);
+  const {
+    data: listing,
+    isLoading: listingLoading,
+    isError: listingError,
+    refetch: refetchListing,
+  } = useListing(listingId);
 
   // Pre-fill from the buyer's profile address (canonical source). Falls back
   // to empty fields on first checkout — same behaviour as web.
@@ -53,12 +56,12 @@ function CheckoutContent() {
     enabled: !!user,
   });
 
+  const [fullName, setFullName] = useState("");
   const [country, setCountry] = useState<ShippingCountry>("FR");
   const [addressLine, setAddressLine] = useState("");
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
   const [hasHydrated, setHasHydrated] = useState(false);
-  const [isExpired, setIsExpired] = useState(false);
 
   // Collapse the bottom safe-area when the keyboard is open: with edge-to-edge
   // enabled the home indicator / nav bar is occluded by the keyboard, so
@@ -81,38 +84,34 @@ function CheckoutContent() {
     setHasHydrated(true);
   }, [profile, hasHydrated]);
 
-  // Re-fetch the shipping cost whenever the destination country changes.
-  // The API will recompute server-side at confirmation, but we want the
-  // OrderSummary the buyer sees to match what they'll actually pay.
-  const { data: shippingCost = 0 } = useQuery({
-    queryKey: ["shipping", country, listing?.delivery_weight_class ?? null],
-    queryFn: () =>
-      fetchShippingCost(country, listing?.delivery_weight_class ?? "standard"),
-    enabled: !!listing,
+  const {
+    data: shippingEstimate,
+    isLoading: shippingLoading,
+    isError: shippingError,
+    refetch: refetchShipping,
+  } = useQuery({
+    queryKey: ["shipping", listing?.id ?? null, country],
+    queryFn: () => fetchShippingCost(listing!.id, country),
+    enabled: !!listing && !!user,
   });
-
-  // The countdown is informational before the buyer taps "Pay" (the
-  // server-side reservation lock only exists after `/api/checkout`
-  // creates a PENDING_PAYMENT transaction). We mirror the exact lock
-  // duration the server will impose via `LIMITS.CHECKOUT_LOCK_MINUTES`
-  // (used by `apps/web/src/app/api/checkout/route.ts` to compute
-  // `transactions.expiration_date`) so the buyer never sees a longer
-  // window on screen than they actually get. Parity with the web
-  // checkout-client which does the same.
-  const expiresAt = useMemo(
-    () => new Date(Date.now() + LIMITS.CHECKOUT_LOCK_MINUTES * 60 * 1000),
-    [],
-  );
 
   const { startPayment, isProcessing } = usePayment();
   const colors = useThemeColors();
 
   const isFormValid =
+    fullName.trim().length >= 2 &&
     addressLine.trim().length > 0 &&
     city.trim().length > 0 &&
-    postcode.trim().length > 0;
+    postcode.trim().length > 0 &&
+    !!shippingEstimate;
 
-  if (authLoading || listingLoading || !listing) {
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/(auth)/login" as never);
+    }
+  }, [authLoading, user]);
+
+  if (authLoading || listingLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -126,13 +125,41 @@ function CheckoutContent() {
   }
 
   if (!user) {
-    router.replace("/(auth)/login" as never);
     return null;
   }
 
-  if (user.id === listing.seller_id) {
-    router.replace(`/listing/${listing.id}` as never);
-    return null;
+  if (listingError) {
+    return (
+      <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text variant="h3" className="text-center">
+            Impossible de charger le paiement
+          </Text>
+          <Text variant="muted" className="text-center">
+            Vérifiez votre connexion puis réessayez.
+          </Text>
+          <Button onPress={() => void refetchListing()}>Réessayer</Button>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!listing) {
+    return (
+      <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text variant="h3">Annonce introuvable</Text>
+          <Button
+            variant="outline"
+            onPress={() => router.replace("/(tabs)" as never)}
+          >
+            Retour à l&apos;accueil
+          </Button>
+        </View>
+      </SafeAreaView>
+    );
   }
 
   const isReservedForMe =
@@ -140,24 +167,61 @@ function CheckoutContent() {
     listing.reserved_for === user.id;
   const isActive = listing.status === "ACTIVE";
 
-  if (!isActive && !isReservedForMe) {
-    router.replace(`/listing/${listing.id}` as never);
-    return null;
+  if (user.id === listing.seller_id || (!isActive && !isReservedForMe)) {
+    return (
+      <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text variant="h3" className="text-center">
+            Achat indisponible
+          </Text>
+          <Text variant="muted" className="text-center">
+            Cette annonce ne peut pas être achetée avec ce compte.
+          </Text>
+          <Button
+            variant="outline"
+            onPress={() => router.replace(`/listing/${listing.id}` as never)}
+          >
+            Retour à l&apos;annonce
+          </Button>
+        </View>
+      </SafeAreaView>
+    );
   }
 
-  const effectivePrice =
-    (isReservedForMe
-      ? (listing.reserved_price ?? listing.display_price)
-      : listing.display_price) ?? 0;
+  const effectivePrice = isReservedForMe
+    ? (listing.reserved_price ?? listing.display_price)
+    : listing.display_price;
 
-  const total = calcTotalBuyer(effectivePrice, shippingCost);
+  if (effectivePrice == null || effectivePrice < 0) {
+    return (
+      <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text variant="h3" className="text-center">
+            Prix indisponible
+          </Text>
+          <Text variant="muted" className="text-center">
+            Le paiement est bloqué car le prix de cette annonce n&apos;est pas
+            valide.
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const total = shippingEstimate
+    ? calcTotalBuyer(effectivePrice, shippingEstimate.amount)
+    : null;
 
   async function handlePay() {
-    if (!isFormValid || isProcessing || isExpired) return;
+    if (!isFormValid || isProcessing || !shippingEstimate) return;
     if (!listing) return;
 
     const result = await startPayment({
       listing_id: listing.id,
+      shipping_recipient_name: fullName.trim(),
+      shipping_estimate_amount: shippingEstimate.amount,
       shipping_country: country,
       shipping_address_line: addressLine.trim(),
       shipping_address_city: city.trim(),
@@ -198,35 +262,48 @@ function CheckoutContent() {
         >
           <Text variant="muted">Finalisez votre achat en toute sécurité</Text>
 
-          <CountdownTimer
-            expiresAt={expiresAt}
-            onExpired={() => setIsExpired(true)}
-          />
-
-          <OrderSummary
-            listing={{
-              title: listing.title,
-              cover_image_url: listing.cover_image_url,
-              display_price: listing.display_price ?? 0,
-              condition: listing.condition,
-              is_graded: listing.is_graded ?? false,
-              grading_company: listing.grading_company,
-              grade_note: listing.grade_note,
-              card_series: listing.card_series,
-            }}
-            effectivePrice={effectivePrice}
-            shippingCost={shippingCost}
-          />
+          {shippingLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : shippingError || !shippingEstimate ? (
+            <View className="gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+              <Text className="font-semibold text-destructive">
+                Estimation de livraison indisponible
+              </Text>
+              <Text variant="muted">
+                Le paiement reste bloqué tant que le serveur n&apos;a pas
+                confirmé un montant de livraison.
+              </Text>
+              <Button variant="outline" onPress={() => void refetchShipping()}>
+                Réessayer
+              </Button>
+            </View>
+          ) : (
+            <OrderSummary
+              listing={{
+                title: listing.title,
+                cover_image_url: listing.cover_image_url,
+                condition: listing.condition,
+                is_graded: listing.is_graded ?? false,
+                grading_company: listing.grading_company,
+                grade_note: listing.grade_note,
+                card_series: listing.card_series,
+              }}
+              effectivePrice={effectivePrice}
+              shippingCost={shippingEstimate.amount}
+            />
+          )}
 
           <View className="gap-3 rounded-2xl border border-border bg-card p-4">
             <Text className="text-base font-semibold">
               Adresse de livraison
             </Text>
             <AddressForm
+              fullName={fullName}
               country={country}
               addressLine={addressLine}
               city={city}
               postcode={postcode}
+              onFullNameChange={setFullName}
               onCountryChange={setCountry}
               onAddressLineChange={setAddressLine}
               onCityChange={setCity}
@@ -250,11 +327,13 @@ function CheckoutContent() {
           <Button
             size="lg"
             onPress={handlePay}
-            disabled={!isFormValid || isExpired}
+            disabled={!isFormValid || total === null}
             loading={isProcessing}
             leftIcon={<CreditCard size={20} color={colors.primaryForeground} />}
           >
-            {`Payer ${formatPrice(total)}`}
+            {total === null
+              ? "Estimation requise"
+              : `Payer ${formatPrice(total)}`}
           </Button>
         </View>
       </KeyboardAvoidingView>

@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 /*
- * Design tokens — mirror of `apps/web/src/app/globals.css`.
+ * Mobile design tokens, derived from `apps/web/src/app/globals.css`.
+ * Semantic colours intentionally include mobile-specific WCAG corrections.
  *
  * Values are stored as space-separated RGB triplets (e.g. `230 57 70`,
  * NOT `rgb(230 57 70)`) so NativeWind can compose them with the
@@ -12,10 +13,13 @@
  *   colors.primary = "rgb(var(--color-primary) / <alpha-value>)"
  *   → `bg-primary/50` resolves at runtime to `rgb(230 57 70 / 0.5)`.
  *
- * HEX equivalents are kept in `lib/theme-colors.ts` (typed read replica
- * used by lucide icons / RN props that can't accept utility classes).
- * Both files MUST stay in sync — bumping a token here without
- * propagating it there is a bug.
+ * Contrast audit (WCAG relative luminance, normal text target 4.5:1):
+ * light — primary 4.17 → 4.84, destructive 3.76 → 6.47,
+ * success 2.54 → 5.56, warning 7.94 → 7.09, muted 4.59 → 4.59.
+ * dark  — primary 3.25 → 5.25, destructive 3.76 → 4.70,
+ * success 2.54 → 6.72, warning 7.94 → 7.94, muted 5.52 → 5.52.
+ * Ratios above measure each semantic foreground on its solid background.
+ * The adjusted tokens also keep actual tinted badge/callout text >= 4.5:1.
  */
 
 @layer base {
@@ -29,9 +33,9 @@
     --color-popover-foreground: 26 26 46; /* #1a1a2e */
 
     /* brand */
-    --color-primary: 230 57 70; /* #e63946 */
+    --color-primary: 211 52 64; /* #d33440 */
     --color-primary-foreground: 255 255 255; /* #ffffff */
-    --color-brand: 230 57 70; /* #e63946 */
+    --color-brand: 211 52 64; /* #d33440 */
     --color-brand-foreground: 255 255 255; /* #ffffff */
     --color-brand-secondary: 29 53 87; /* #1d3557 */
     --color-brand-accent: 244 162 97; /* #f4a261 */
@@ -45,35 +49,35 @@
     --color-accent-foreground: 26 26 46; /* #1a1a2e */
 
     /* feedback */
-    --color-destructive: 239 68 68; /* #ef4444 */
+    --color-destructive: 185 28 28; /* #b91c1c */
     --color-destructive-foreground: 255 255 255; /* #ffffff */
-    --color-success: 16 185 129; /* #10b981 */
+    --color-success: 10 119 83; /* #0a7753 */
     --color-success-foreground: 255 255 255; /* #ffffff */
-    --color-warning: 245 158 11; /* #f59e0b */
-    --color-warning-foreground: 26 26 46; /* #1a1a2e */
+    --color-warning: 146 64 14; /* #92400e */
+    --color-warning-foreground: 255 255 255; /* #ffffff */
 
     /* form chrome */
     --color-border: 229 231 235; /* #e5e7eb */
     --color-input: 229 231 235; /* #e5e7eb */
-    --color-ring: 230 57 70; /* #e63946 */
+    --color-ring: 211 52 64; /* #d33440 */
 
     /* charts (price history, KPIs…) */
-    --color-chart-1: 230 57 70; /* #e63946 */
+    --color-chart-1: 211 52 64; /* #d33440 */
     --color-chart-2: 29 53 87; /* #1d3557 */
     --color-chart-3: 244 162 97; /* #f4a261 */
-    --color-chart-4: 16 185 129; /* #10b981 */
+    --color-chart-4: 10 119 83; /* #0a7753 */
     --color-chart-5: 107 114 128; /* #6b7280 */
 
     /* sidebar / drawer (kept for parity even though mobile has no
        sidebar today — saved searches dropdown may consume it later) */
     --color-sidebar: 248 249 250; /* #f8f9fa */
     --color-sidebar-foreground: 26 26 46; /* #1a1a2e */
-    --color-sidebar-primary: 230 57 70; /* #e63946 */
+    --color-sidebar-primary: 211 52 64; /* #d33440 */
     --color-sidebar-primary-foreground: 255 255 255; /* #ffffff */
     --color-sidebar-accent: 241 243 245; /* #f1f3f5 */
     --color-sidebar-accent-foreground: 26 26 46; /* #1a1a2e */
     --color-sidebar-border: 229 231 235; /* #e5e7eb */
-    --color-sidebar-ring: 230 57 70; /* #e63946 */
+    --color-sidebar-ring: 211 52 64; /* #d33440 */
 
     /* radius scale (consumed via tailwind.config.js borderRadius map) */
     --radius: 0.75rem;
@@ -88,9 +92,9 @@
     --color-popover-foreground: 241 243 245; /* #f1f3f5 */
 
     --color-primary: 255 77 90; /* #ff4d5a */
-    --color-primary-foreground: 255 255 255; /* #ffffff */
+    --color-primary-foreground: 26 26 46; /* #1a1a2e */
     --color-brand: 255 77 90; /* #ff4d5a */
-    --color-brand-foreground: 255 255 255; /* #ffffff */
+    --color-brand-foreground: 26 26 46; /* #1a1a2e */
     --color-brand-secondary: 168 196 224; /* #a8c4e0 */
     --color-brand-accent: 244 162 97; /* #f4a261 */
 
@@ -101,10 +105,10 @@
     --color-accent: 42 42 62; /* #2a2a3e */
     --color-accent-foreground: 241 243 245; /* #f1f3f5 */
 
-    --color-destructive: 239 68 68; /* #ef4444 */
-    --color-destructive-foreground: 255 255 255; /* #ffffff */
+    --color-destructive: 240 74 74; /* #f04a4a */
+    --color-destructive-foreground: 26 26 46; /* #1a1a2e */
     --color-success: 16 185 129; /* #10b981 */
-    --color-success-foreground: 255 255 255; /* #ffffff */
+    --color-success-foreground: 26 26 46; /* #1a1a2e */
     --color-warning: 245 158 11; /* #f59e0b */
     --color-warning-foreground: 26 26 46; /* #1a1a2e */
 
@@ -126,7 +130,7 @@
     --color-sidebar: 26 26 46; /* #1a1a2e */
     --color-sidebar-foreground: 241 243 245; /* #f1f3f5 */
     --color-sidebar-primary: 255 77 90; /* #ff4d5a */
-    --color-sidebar-primary-foreground: 255 255 255; /* #ffffff */
+    --color-sidebar-primary-foreground: 26 26 46; /* #1a1a2e */
     --color-sidebar-accent: 42 42 62; /* #2a2a3e */
     --color-sidebar-accent-foreground: 241 243 245; /* #f1f3f5 */
     --color-sidebar-border: 39 39 50; /* #272732 */

@@ -1,13 +1,12 @@
 import { View } from "react-native";
 import { Image } from "expo-image";
-import { calcPriceSeller, calcFeeAmount, formatPrice } from "@deckdealr/shared";
+import { calcPriceBreakdown, formatPrice } from "@deckdealr/shared";
 import { Badge, Separator, Text } from "@/components/ui";
 
 type OrderSummaryProps = {
   listing: {
     title: string;
     cover_image_url: string | null;
-    display_price: number;
     condition: string | null;
     is_graded: boolean;
     grading_company: string | null;
@@ -23,9 +22,7 @@ export function OrderSummary({
   effectivePrice,
   shippingCost,
 }: OrderSummaryProps) {
-  const priceSeller = calcPriceSeller(effectivePrice);
-  const buyerProtectionFee = calcFeeAmount(effectivePrice, priceSeller);
-  const total = Math.round((effectivePrice + shippingCost) * 100) / 100;
+  const breakdown = calcPriceBreakdown(effectivePrice, shippingCost);
 
   return (
     <View className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -67,16 +64,21 @@ export function OrderSummary({
 
       <View className="gap-3 p-4">
         <View className="flex-row items-center justify-between">
-          <Text variant="muted">Prix de la carte</Text>
-          <Text>{formatPrice(effectivePrice)}</Text>
+          <Text variant="muted">Montant vendeur</Text>
+          <Text>{formatPrice(breakdown.sellerAmount)}</Text>
         </View>
         <View className="flex-row items-center justify-between">
           <Text variant="muted">Protection acheteur</Text>
-          <Text>{formatPrice(buyerProtectionFee)}</Text>
+          <Text>{formatPrice(breakdown.buyerProtectionFee)}</Text>
         </View>
         <View className="flex-row items-center justify-between">
-          <Text variant="muted">Livraison</Text>
-          <Text>{formatPrice(shippingCost)}</Text>
+          <View>
+            <Text variant="muted">Livraison estimée</Text>
+            <Text variant="caption">
+              Tarif configuré, hors devis transporteur
+            </Text>
+          </View>
+          <Text>{formatPrice(breakdown.shippingCost)}</Text>
         </View>
 
         <Separator />
@@ -84,7 +86,7 @@ export function OrderSummary({
         <View className="flex-row items-center justify-between">
           <Text className="text-base font-bold">Total</Text>
           <Text className="text-lg font-bold text-primary">
-            {formatPrice(total)}
+            {formatPrice(breakdown.total)}
           </Text>
         </View>
       </View>

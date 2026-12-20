@@ -4,6 +4,7 @@ import {
   calcDisplayPrice,
   calcPriceSeller,
   calcFeeAmount,
+  calcPriceBreakdown,
   calcTotalBuyer,
   parseDecimalPrice,
 } from "./pricing";
@@ -44,6 +45,31 @@ describe("pricing", () => {
 
   it("calcTotalBuyer: display 11.22 + 0.02 shipping = 11.24", () => {
     expect(calcTotalBuyer(11.22, 0.02)).toBe(11.24);
+  });
+
+  it("calcPriceBreakdown: seller + protection + shipping equals total", () => {
+    const breakdown = calcPriceBreakdown(11.22, 0.02);
+
+    expect(breakdown).toEqual({
+      sellerAmount: 10,
+      buyerProtectionFee: 1.22,
+      shippingCost: 0.02,
+      total: 11.24,
+    });
+    expect(
+      breakdown.sellerAmount +
+        breakdown.buyerProtectionFee +
+        breakdown.shippingCost,
+    ).toBe(breakdown.total);
+  });
+
+  it.each([
+    [Number.NaN, 1],
+    [10, Number.POSITIVE_INFINITY],
+    [-1, 1],
+    [10, -1],
+  ])("calcPriceBreakdown: rejects invalid amounts", (display, shipping) => {
+    expect(() => calcPriceBreakdown(display, shipping)).toThrow(RangeError);
   });
 
   it("calcPriceSeller: never below 0.01", () => {

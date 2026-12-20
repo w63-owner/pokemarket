@@ -1,32 +1,38 @@
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator } from "react-native";
 import { Redirect } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ONBOARDING_DONE_KEY } from "./onboarding";
-import { useThemeColor } from "@/lib/theme-colors";
 
 export default function Index() {
-  const [loading, setLoading] = useState(true);
-  const [onboardingDone, setOnboardingDone] = useState(false);
-  const primary = useThemeColor("primary");
+  const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     AsyncStorage.getItem(ONBOARDING_DONE_KEY)
       .then((value) => {
-        setOnboardingDone(value === "1");
-        setLoading(false);
+        if (active) setOnboardingDone(value === "1");
       })
       .catch(() => {
-        setLoading(false);
+        if (active) setOnboardingDone(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  if (loading) {
+  if (onboardingDone === null) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" color={primary} />
-      </View>
+      <SafeAreaView
+        accessible
+        accessibilityLabel="Ouverture de TheDeckDealr"
+        accessibilityRole="progressbar"
+        accessibilityState={{ busy: true }}
+        className="flex-1 bg-background"
+      />
     );
   }
 

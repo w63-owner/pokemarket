@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Modal,
   Pressable,
@@ -22,7 +28,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { X, ZoomIn } from "lucide-react-native";
+import { Minus, Plus, RotateCcw, X, ZoomIn } from "lucide-react-native";
 
 import { duration, spring } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
@@ -104,8 +110,7 @@ export function ImageCarousel({ images }: Props) {
                 cachePolicy="memory-disk"
                 placeholder={{ blurhash: FALLBACK_BLURHASH }}
                 priority={index === 0 ? "high" : "normal"}
-                accessible
-                accessibilityLabel={label}
+                accessible={false}
                 transition={200}
               />
             </Pressable>
@@ -140,9 +145,10 @@ export function ImageCarousel({ images }: Props) {
         accessibilityLabel={`Voir ${
           activeIndex === 0 ? "le recto" : "le verso"
         } en grand`}
-        className="absolute bottom-3 right-3 z-10 h-9 w-9 items-center justify-center rounded-full bg-black/40 active:opacity-80"
+        accessibilityRole="button"
+        className="absolute bottom-3 right-3 z-10 h-12 w-12 items-center justify-center rounded-full bg-black/40 active:opacity-80"
       >
-        <ZoomIn size={16} color="#fff" />
+        <ZoomIn size={20} color="#fff" />
       </Pressable>
 
       <FullscreenZoom image={zoomed} onClose={() => setZoomed(null)} />
@@ -214,6 +220,22 @@ function FullscreenZoom({
     savedTx.value = 0;
     savedTy.value = 0;
   }, [scale, savedScale, savedTx, savedTy, translateX, translateY]);
+
+  const zoomBy = useCallback(
+    (delta: number) => {
+      const nextScale = Math.max(1, Math.min(scale.value + delta, 5));
+      scale.value = withSpring(nextScale, spring.gentle);
+      savedScale.value = nextScale;
+      if (nextScale === 1) {
+        translateX.value = withSpring(0, spring.gentle);
+        translateY.value = withSpring(0, spring.gentle);
+        savedTx.value = 0;
+        savedTy.value = 0;
+      }
+      haptic("tap");
+    },
+    [scale, savedScale, savedTx, savedTy, translateX, translateY],
+  );
 
   const handleClose = useCallback(() => {
     reset();
@@ -298,11 +320,13 @@ function FullscreenZoom({
       <SafeAreaView
         edges={["top", "right", "bottom", "left"]}
         className="flex-1 bg-black/95"
+        accessibilityViewIsModal
       >
         <Pressable
           onPress={handleClose}
           accessibilityLabel="Fermer"
-          className="absolute right-4 top-3 z-10 h-10 w-10 items-center justify-center rounded-full bg-white/10 active:opacity-80"
+          accessibilityRole="button"
+          className="absolute right-4 top-3 z-10 h-12 w-12 items-center justify-center rounded-full bg-white/10 active:opacity-80"
         >
           <X size={20} color="#fff" />
         </Pressable>
@@ -331,7 +355,46 @@ function FullscreenZoom({
             ) : null}
           </Animated.View>
         </GestureDetector>
+
+        <View className="absolute bottom-4 left-0 right-0 z-10 flex-row justify-center gap-3">
+          <ZoomControl
+            label="Réduire le zoom"
+            onPress={() => zoomBy(-0.5)}
+            icon={<Minus size={20} color="#fff" />}
+          />
+          <ZoomControl
+            label="Réinitialiser le zoom"
+            onPress={reset}
+            icon={<RotateCcw size={19} color="#fff" />}
+          />
+          <ZoomControl
+            label="Agrandir le zoom"
+            onPress={() => zoomBy(0.5)}
+            icon={<Plus size={20} color="#fff" />}
+          />
+        </View>
       </SafeAreaView>
     </Modal>
+  );
+}
+
+function ZoomControl({
+  label,
+  onPress,
+  icon,
+}: {
+  label: string;
+  onPress: () => void;
+  icon: ReactNode;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className="h-12 w-12 items-center justify-center rounded-full bg-white/15 active:bg-white/25"
+    >
+      {icon}
+    </Pressable>
   );
 }

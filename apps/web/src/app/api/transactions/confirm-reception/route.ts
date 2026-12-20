@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import * as Sentry from "@sentry/nextjs";
-import { z } from "zod";
+import { confirmReceptionSchema } from "@deckdealr/shared";
 
 import { getRequestUserClient } from "@/lib/auth/api";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,18 +14,11 @@ export const dynamic = "force-dynamic";
  *
  * Server Actions only accept the cookie-bound session, so the RN client
  * (which holds its session in AsyncStorage and authenticates via Bearer)
- * cannot invoke them directly. This route mirrors the action's logic
- * 1:1 and uses `getRequestUserClient` to obtain a Supabase client that
- * carries the buyer's JWT — required because `release_escrow_funds`
- * verifies `auth.uid()` server-side.
+ * cannot invoke them directly. This route uses the same escrow RPC and
+ * `getRequestUserClient` to obtain a Supabase client that carries the
+ * buyer's JWT — required because `release_escrow_funds` verifies
+ * `auth.uid()` server-side.
  */
-const bodySchema = z.object({
-  transactionId: z.string().uuid(),
-  conversationId: z.string().uuid(),
-  rating: z.number().int().min(1).max(5),
-  comment: z.string().trim().max(500).nullable().optional(),
-});
-
 export async function POST(request: Request) {
   try {
     const { user, supabase } = await getRequestUserClient(request);
@@ -35,7 +28,7 @@ export async function POST(request: Request) {
     }
 
     const json = await request.json().catch(() => null);
-    const parsed = bodySchema.safeParse(json);
+    const parsed = confirmReceptionSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Paramètres invalides" },
@@ -45,16 +38,17 @@ export async function POST(request: Request) {
 
     const { transactionId, conversationId, rating, comment } = parsed.data;
 
-    // Pre-fetch the transaction to (a) verify ownership and SHIPPED state
+    // Pre-fetch the transaction to (a) verify ownership and releasable state
     // before hitting the RPC, and (b) capture the seller_id needed for
-    // the review insertion below. The same guard exists in the Server
-    // Action — keep them in lock-step.
+    // the optional review insertion below. COMPLETED is accepted so a client
+    // can safely retry after the idempotent escrow RPC succeeded but before
+    // it received the HTTP response.
     const { data: tx, error: fetchError } = await supabase
       .from("transactions")
-      .select("buyer_id, seller_id, listing_id")
+      .select("buyer_id, seller_id, listing_id, status")
       .eq("id", transactionId)
       .eq("buyer_id", user.id)
-      .eq("status", "SHIPPED")
+      .in("status", ["SHIPPED", "COMPLETED"])
       .single();
 
     if (fetchError || !tx) {
@@ -119,30 +113,53 @@ export async function POST(request: Request) {
       );
     }
 
-    const { error: reviewError } = await supabase.from("reviews").insert({
-      transaction_id: transactionId,
-      reviewer_id: user.id,
-      reviewee_id: tx.seller_id,
-      rating,
-      ...(comment && { comment }),
-    });
+    if (rating !== undefined) {
+      const { error: reviewError } = await supabase.from("reviews").insert({
+        transaction_id: transactionId,
+        reviewer_id: user.id,
+        reviewee_id: tx.seller_id,
+        rating,
+        ...(comment && { comment }),
+      });
 
-    if (reviewError) {
-      // Non-blocking: escrow is released, the buyer is unblocked.
-      console.error("[confirm-reception] review insert failed:", reviewError);
+      if (reviewError && reviewError.code !== "23505") {
+        // Non-blocking: escrow is released, the buyer is unblocked.
+        console.error("[confirm-reception] review insert failed:", reviewError);
+      }
     }
 
     const admin = createAdminClient();
-    const { error: msgError } = await admin.from("messages").insert({
-      conversation_id: conversationId,
-      sender_id: user.id,
-      content: "Vente finalisée",
-      message_type: "sale_completed",
-      metadata: { rating, ...(comment && { comment }) },
-    });
+    const { data: existingMessage, error: messageLookupError } = await admin
+      .from("messages")
+      .select("id")
+      .eq("conversation_id", conversationId)
+      .eq("message_type", "sale_completed")
+      .contains("metadata", { transaction_id: transactionId })
+      .maybeSingle();
 
-    if (msgError) {
-      console.error("[confirm-reception] message insert failed:", msgError);
+    if (messageLookupError) {
+      console.error(
+        "[confirm-reception] message lookup failed:",
+        messageLookupError,
+      );
+    }
+
+    if (!existingMessage) {
+      const { error: msgError } = await admin.from("messages").insert({
+        conversation_id: conversationId,
+        sender_id: user.id,
+        content: "Vente finalisée",
+        message_type: "sale_completed",
+        metadata: {
+          transaction_id: transactionId,
+          ...(rating !== undefined && { rating }),
+          ...(comment && { comment }),
+        },
+      });
+
+      if (msgError) {
+        console.error("[confirm-reception] message insert failed:", msgError);
+      }
     }
 
     // Bust the SSR caches consumed by the web app. Mobile clients

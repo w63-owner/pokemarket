@@ -15,6 +15,8 @@ import {
 
 import {
   Avatar,
+  Button,
+  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -31,6 +33,12 @@ type Props = {
   profile: Profile;
   listings: Listing[];
   reviews: ReviewWithReviewer[];
+  listingsLoading?: boolean;
+  listingsError?: boolean;
+  reviewsLoading?: boolean;
+  reviewsError?: boolean;
+  onRetryListings?: () => void;
+  onRetryReviews?: () => void;
 };
 
 // Bottom padding so panel content can scroll past the FloatingFollowBar
@@ -40,7 +48,17 @@ const PANEL_CONTENT_STYLE = {
   paddingBottom: 96,
 } as const;
 
-export function ProfileTabs({ profile, listings, reviews }: Props) {
+export function ProfileTabs({
+  profile,
+  listings,
+  reviews,
+  listingsLoading = false,
+  listingsError = false,
+  reviewsLoading = false,
+  reviewsError = false,
+  onRetryListings,
+  onRetryReviews,
+}: Props) {
   const [tab, setTab] = useState("listings");
   const muted = useThemeColor("mutedForeground");
 
@@ -74,7 +92,12 @@ export function ProfileTabs({ profile, listings, reviews }: Props) {
           contentContainerStyle={PANEL_CONTENT_STYLE}
           showsVerticalScrollIndicator={false}
         >
-          <ListingsTab listings={listings} />
+          <ListingsTab
+            listings={listings}
+            loading={listingsLoading}
+            error={listingsError}
+            onRetry={onRetryListings}
+          />
         </ScrollView>
       </TabsContent>
 
@@ -83,7 +106,12 @@ export function ProfileTabs({ profile, listings, reviews }: Props) {
           contentContainerStyle={PANEL_CONTENT_STYLE}
           showsVerticalScrollIndicator={false}
         >
-          <ReviewsTab reviews={reviews} />
+          <ReviewsTab
+            reviews={reviews}
+            loading={reviewsLoading}
+            error={reviewsError}
+            onRetry={onRetryReviews}
+          />
         </ScrollView>
       </TabsContent>
 
@@ -99,7 +127,39 @@ export function ProfileTabs({ profile, listings, reviews }: Props) {
   );
 }
 
-function ListingsTab({ listings }: { listings: Listing[] }) {
+function ListingsTab({
+  listings,
+  loading,
+  error,
+  onRetry,
+}: {
+  listings: Listing[];
+  loading: boolean;
+  error: boolean;
+  onRetry?: () => void;
+}) {
+  if (loading) {
+    return (
+      <View className="flex-row flex-wrap" style={{ marginHorizontal: -6 }}>
+        {[0, 1, 2, 3].map((item) => (
+          <View key={item} style={{ width: "50%", padding: 6 }}>
+            <Skeleton className="h-56 w-full rounded-2xl" />
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <LoadError
+        title="Annonces indisponibles"
+        description="Impossible de charger les annonces de ce vendeur."
+        onRetry={onRetry}
+      />
+    );
+  }
+
   if (listings.length === 0) {
     return (
       <EmptyState
@@ -126,11 +186,41 @@ function ListingsTab({ listings }: { listings: Listing[] }) {
   );
 }
 
-function ReviewsTab({ reviews }: { reviews: ReviewWithReviewer[] }) {
+function ReviewsTab({
+  reviews,
+  loading,
+  error,
+  onRetry,
+}: {
+  reviews: ReviewWithReviewer[];
+  loading: boolean;
+  error: boolean;
+  onRetry?: () => void;
+}) {
   const avgRating = useMemo(() => {
     if (reviews.length === 0) return 0;
     return reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
   }, [reviews]);
+
+  if (loading) {
+    return (
+      <View className="gap-4">
+        <Skeleton className="h-16 w-40 rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <LoadError
+        title="Avis indisponibles"
+        description="Impossible de charger les avis de ce vendeur."
+        onRetry={onRetry}
+      />
+    );
+  }
 
   if (reviews.length === 0) {
     return (
@@ -188,6 +278,30 @@ function ReviewsTab({ reviews }: { reviews: ReviewWithReviewer[] }) {
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+function LoadError({
+  title,
+  description,
+  onRetry,
+}: {
+  title: string;
+  description: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <View className="items-center gap-2 rounded-2xl border border-border p-6">
+      <Text className="text-center font-semibold">{title}</Text>
+      <Text variant="muted" className="text-center text-sm">
+        {description}
+      </Text>
+      {onRetry ? (
+        <Button variant="outline" className="mt-2" onPress={onRetry}>
+          Réessayer
+        </Button>
+      ) : null}
     </View>
   );
 }

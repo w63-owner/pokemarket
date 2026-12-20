@@ -12,8 +12,8 @@ import {
   ScrollView,
   useWindowDimensions,
   View,
+  type ViewStyle,
 } from "react-native";
-import type { ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -22,7 +22,7 @@ import Animated, {
 import { AnimatePresence, MotiView } from "moti";
 import { cn } from "@/lib/cn";
 import { useThemeColor } from "@/lib/theme-colors";
-import { duration, spring } from "@/lib/motion";
+import { duration, spring, useReducedMotionSafe } from "@/lib/motion";
 import { Text } from "./text";
 
 type TabLayout = { x: number; width: number };
@@ -33,6 +33,7 @@ type TabsContextValue = {
   variant: "default" | "line";
   swipeable?: boolean;
   fill?: boolean;
+  groupId: string;
   registerLayout: (value: string, layout: TabLayout) => void;
   layouts: Record<string, TabLayout>;
 };
@@ -69,6 +70,8 @@ export function Tabs({
    */
   fill?: boolean;
 }) {
+  const generatedGroupId = React.useId().replace(/:/g, "");
+  const reduceMotion = useReducedMotionSafe();
   const { width } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
   const tabOrderRef = useRef<string[]>([]);
@@ -95,11 +98,14 @@ export function Tabs({
       if (swipeable && scrollRef.current) {
         const idx = tabOrderRef.current.indexOf(next);
         if (idx >= 0) {
-          scrollRef.current.scrollTo({ x: idx * width, animated: true });
+          scrollRef.current.scrollTo({
+            x: idx * width,
+            animated: !reduceMotion,
+          });
         }
       }
     },
-    [onValueChange, swipeable, width],
+    [onValueChange, reduceMotion, swipeable, width],
   );
 
   const contextValue = useMemo<TabsContextValue>(
@@ -111,6 +117,7 @@ export function Tabs({
       fill,
       registerLayout,
       layouts,
+      groupId: generatedGroupId,
     }),
     [
       value,
@@ -120,6 +127,7 @@ export function Tabs({
       fill,
       registerLayout,
       layouts,
+      generatedGroupId,
     ],
   );
 
@@ -194,7 +202,13 @@ export function Tabs({
   );
 }
 
-export function TabsList({ children }: { children: React.ReactNode }) {
+export function TabsList({
+  children,
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  accessibilityLabel?: string;
+}) {
   const ctx = useContext(TabsContext);
   if (!ctx) throw new Error("TabsList must be inside Tabs");
 
@@ -202,6 +216,7 @@ export function TabsList({ children }: { children: React.ReactNode }) {
   const indicatorWidth = useSharedValue(0);
   const initializedRef = useRef(false);
   const brand = useThemeColor("brand");
+  const reduceMotion = useReducedMotionSafe();
 
   // Drive the indicator whenever the active tab or its measured layout
   // changes. The first frame is snapped without spring to avoid a
@@ -215,9 +230,13 @@ export function TabsList({ children }: { children: React.ReactNode }) {
       initializedRef.current = true;
       return;
     }
-    indicatorX.value = withSpring(activeLayout.x, INDICATOR_SPRING);
-    indicatorWidth.value = withSpring(activeLayout.width, INDICATOR_SPRING);
-  }, [activeLayout, indicatorX, indicatorWidth]);
+    indicatorX.value = reduceMotion
+      ? activeLayout.x
+      : withSpring(activeLayout.x, INDICATOR_SPRING);
+    indicatorWidth.value = reduceMotion
+      ? activeLayout.width
+      : withSpring(activeLayout.width, INDICATOR_SPRING);
+  }, [activeLayout, indicatorX, indicatorWidth, reduceMotion]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: indicatorX.value }],
@@ -226,7 +245,11 @@ export function TabsList({ children }: { children: React.ReactNode }) {
 
   if (ctx.variant === "line") {
     return (
-      <View className="relative flex-row">
+      <View
+        accessibilityRole="tablist"
+        accessibilityLabel={accessibilityLabel}
+        className="relative flex-row"
+      >
         {children}
         <Animated.View
           pointerEvents="none"
@@ -247,7 +270,11 @@ export function TabsList({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <View className="relative flex-row rounded-xl bg-muted p-1">
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      className="relative flex-row rounded-xl bg-muted p-1"
+    >
       <Animated.View
         pointerEvents="none"
         style={[
@@ -271,13 +298,24 @@ export function TabsList({ children }: { children: React.ReactNode }) {
 export function TabsTrigger({
   value,
   children,
+  disabled,
+  accessibilityLabel,
+  accessibilityHint,
+  nativeID,
+  testID,
 }: {
   value: string;
   children: React.ReactNode;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  nativeID?: string;
+  testID?: string;
 }) {
   const ctx = useContext(TabsContext);
   if (!ctx) throw new Error("TabsTrigger must be inside Tabs");
   const active = ctx.value === value;
+  const triggerId = nativeID ?? `${ctx.groupId}-tab-${value}`;
 
   const handleLayout = useCallback(
     (e: LayoutChangeEvent) => {
@@ -292,11 +330,19 @@ export function TabsTrigger({
   return (
     <Pressable
       onPress={() => ctx.onValueChange(value)}
+      disabled={disabled}
       onLayout={handleLayout}
+      nativeID={triggerId}
+      testID={testID}
+      accessibilityRole="tab"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ selected: active, disabled: !!disabled }}
       className={cn(
         ctx.variant === "line"
-          ? "flex-1 items-center justify-center px-3 py-3"
-          : "flex-1 items-center justify-center rounded-lg px-3 py-2",
+          ? "min-h-12 flex-1 items-center justify-center px-3 py-3"
+          : "min-h-12 flex-1 items-center justify-center rounded-lg px-3 py-2",
+        disabled && "opacity-50",
       )}
     >
       {isString ? (
@@ -322,12 +368,22 @@ export function TabsTrigger({
 export function TabsContent({
   value,
   children,
+  accessibilityLabel,
+  nativeID,
+  labelledBy,
 }: {
   value: string;
   children: React.ReactNode;
+  accessibilityLabel?: string;
+  nativeID?: string;
+  labelledBy?: string;
 }) {
   const ctx = useContext(TabsContext);
   if (!ctx) throw new Error("TabsContent must be inside Tabs");
+  const active = ctx.value === value;
+  const panelId = nativeID ?? `${ctx.groupId}-panel-${value}`;
+  const triggerId = labelledBy ?? `${ctx.groupId}-tab-${value}`;
+  const reduceMotion = useReducedMotionSafe();
 
   // In swipeable mode all panels are always mounted side-by-side inside
   // the horizontal pager — no AnimatePresence cross-fade, no null.
@@ -335,19 +391,46 @@ export function TabsContent({
     // In fill mode the panel must take the full pager height (no top
     // margin) so its child list can flex into it; otherwise we keep the
     // legacy `mt-3` spacing used by the scroll-based ProfileTabs layout.
-    return <View className={ctx.fill ? "flex-1" : "mt-3"}>{children}</View>;
+    return (
+      <View
+        nativeID={panelId}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityLabelledBy={triggerId}
+        accessibilityElementsHidden={!active}
+        importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+        className={ctx.fill ? "flex-1" : "mt-3"}
+      >
+        {children}
+      </View>
+    );
   }
 
   return (
-    <View className="mt-3">
+    <View
+      nativeID={panelId}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityLabelledBy={triggerId}
+      className="mt-3"
+    >
       <AnimatePresence exitBeforeEnter>
-        {ctx.value === value ? (
+        {active ? (
           <MotiView
             key={value}
-            from={{ opacity: 0, translateY: 4 }}
+            from={
+              reduceMotion
+                ? { opacity: 1, translateY: 0 }
+                : { opacity: 0, translateY: 4 }
+            }
             animate={{ opacity: 1, translateY: 0 }}
-            exit={{ opacity: 0, translateY: -4 }}
-            transition={{ type: "timing", duration: duration.fast }}
+            exit={
+              reduceMotion
+                ? { opacity: 1, translateY: 0 }
+                : { opacity: 0, translateY: -4 }
+            }
+            transition={{
+              type: "timing",
+              duration: reduceMotion ? 0 : duration.fast,
+            }}
           >
             {children}
           </MotiView>

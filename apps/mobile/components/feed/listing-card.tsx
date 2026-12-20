@@ -1,5 +1,5 @@
 import { memo, useCallback } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type GestureResponderEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,14 +7,22 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Link } from "expo-router";
+import { Link, router } from "expo-router";
 import { Heart } from "lucide-react-native";
-import type { FeedItem } from "@deckdealr/shared";
-import { formatPrice } from "@deckdealr/shared";
+import {
+  CARD_LANGUAGES,
+  CONDITION_LABELS,
+  RARITY_OPTIONS,
+  formatPrice,
+  type CardCondition,
+  type FeedItem,
+} from "@deckdealr/shared";
 import { Badge, Text } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { getCachedUserId } from "@/hooks/use-auth";
 import { haptic } from "@/lib/haptics";
 import { spring, useReducedMotionSafe } from "@/lib/motion";
+import { loginHref } from "@/lib/routes/return-to";
 import { useThemeColor } from "@/lib/theme-colors";
 
 // Neutral 4-pixel BlurHash; renders a soft beige rectangle behind the
@@ -37,6 +45,15 @@ function ListingCardComponent({ item, isFavorite, onToggleFavorite }: Props) {
   const rarity = item.card_rarity;
   const language = item.card_language;
   const showConditionPill = !item.is_graded && !!item.condition;
+  const conditionLabel = item.condition
+    ? (CONDITION_LABELS[item.condition as CardCondition] ?? item.condition)
+    : null;
+  const rarityLabel =
+    RARITY_OPTIONS.find((option) => option.value === rarity)?.label ?? rarity;
+  const languageLabel =
+    CARD_LANGUAGES.find(
+      (option) => option.value === language?.trim().toUpperCase(),
+    )?.label ?? language;
 
   return (
     <Link href={`/listing/${item.id}`} asChild>
@@ -66,7 +83,14 @@ function ListingCardComponent({ item, isFavorite, onToggleFavorite }: Props) {
               <HeartButton
                 isFavorite={!!isFavorite}
                 primary={primary}
-                onPress={() => onToggleFavorite(item.id, !!isFavorite)}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  if (!getCachedUserId()) {
+                    router.push(loginHref(`/listing/${item.id}`));
+                    return;
+                  }
+                  onToggleFavorite(item.id, !!isFavorite);
+                }}
               />
             ) : null}
           </View>
@@ -85,21 +109,21 @@ function ListingCardComponent({ item, isFavorite, onToggleFavorite }: Props) {
                 {showConditionPill ? (
                   <View className="rounded-full bg-secondary px-2 py-0.5">
                     <Text className="text-[10px] font-medium text-secondary-foreground">
-                      {item.condition}
+                      {conditionLabel}
                     </Text>
                   </View>
                 ) : null}
                 {rarity ? (
                   <View className="rounded-full bg-warning/15 px-2 py-0.5">
                     <Text className="text-[10px] font-medium text-warning">
-                      {rarity}
+                      {rarityLabel}
                     </Text>
                   </View>
                 ) : null}
                 {language ? (
                   <View className="rounded-full bg-brand-secondary/15 px-2 py-0.5">
                     <Text className="text-[10px] font-medium text-brand-secondary">
-                      {language.toUpperCase()}
+                      {languageLabel}
                     </Text>
                   </View>
                 ) : null}
@@ -120,7 +144,7 @@ export const ListingCard = memo(ListingCardComponent);
 type HeartButtonProps = {
   isFavorite: boolean;
   primary: string;
-  onPress: () => void;
+  onPress: (event: GestureResponderEvent) => void;
 };
 
 /**
@@ -135,22 +159,24 @@ function HeartButton({ isFavorite, primary, onPress }: HeartButtonProps) {
     transform: [{ scale: scale.value }],
   }));
 
-  const handlePress = useCallback(() => {
-    haptic("tap");
-    if (!reduceMotion) {
-      scale.value = withSequence(
-        withSpring(1.25, spring.bouncy),
-        withSpring(1, spring.gentle),
-      );
-    }
-    onPress();
-  }, [onPress, reduceMotion, scale]);
+  const handlePress = useCallback(
+    (event: GestureResponderEvent) => {
+      haptic("tap");
+      if (!reduceMotion) {
+        scale.value = withSequence(
+          withSpring(1.25, spring.bouncy),
+          withSpring(1, spring.gentle),
+        );
+      }
+      onPress(event);
+    },
+    [onPress, reduceMotion, scale],
+  );
 
   return (
     <Pressable
       onPress={handlePress}
-      hitSlop={8}
-      className="absolute right-2 top-2 h-9 w-9 items-center justify-center rounded-full bg-white/90"
+      className="absolute right-2 top-2 h-12 w-12 items-center justify-center rounded-full bg-white/90"
       accessibilityRole="button"
       accessibilityLabel={
         isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"

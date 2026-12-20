@@ -1,4 +1,10 @@
-import { forwardRef, useCallback } from "react";
+import {
+  Children,
+  forwardRef,
+  isValidElement,
+  useCallback,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,7 +16,7 @@ import { MotiView } from "moti";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 import { haptics } from "@/lib/haptics";
-import { tapScale } from "@/lib/motion";
+import { tapScale, useReducedMotionSafe } from "@/lib/motion";
 import { useThemeColor } from "@/lib/theme-colors";
 import { Text } from "./text";
 
@@ -76,6 +82,24 @@ export type ButtonProps = Omit<PressableProps, "children"> &
     disableHaptic?: boolean;
   };
 
+function getTextContent(node: ReactNode): string | undefined {
+  const parts: string[] = [];
+
+  Children.forEach(node, (child) => {
+    if (typeof child === "string" || typeof child === "number") {
+      parts.push(String(child));
+      return;
+    }
+    if (isValidElement<{ children?: ReactNode }>(child)) {
+      const nested = getTextContent(child.props.children);
+      if (nested) parts.push(nested);
+    }
+  });
+
+  const text = parts.join(" ").trim();
+  return text || undefined;
+}
+
 export const Button = forwardRef<View, ButtonProps>(function Button(
   {
     className,
@@ -88,6 +112,8 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
     disabled,
     disableHaptic,
     onPressIn,
+    hitSlop,
+    accessibilityLabel,
     accessibilityRole,
     accessibilityState,
     ...rest
@@ -95,6 +121,7 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
   ref,
 ) {
   const isDisabled = disabled || loading;
+  const reduceMotion = useReducedMotionSafe();
   const foreground = useThemeColor("foreground");
   const primaryForeground = useThemeColor("primaryForeground");
   const spinnerColor =
@@ -105,6 +132,8 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
   const resolvedVariant = (variant ?? "default") as ButtonVariant;
   const shouldHaptic =
     !disableHaptic && !isDisabled && HAPTIC_VARIANTS.has(resolvedVariant);
+  const stableAccessibilityLabel =
+    accessibilityLabel ?? getTextContent(children);
 
   const handlePressIn = useCallback(
     (event: GestureResponderEvent) => {
@@ -119,7 +148,9 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
       ref={ref}
       disabled={isDisabled}
       onPressIn={handlePressIn}
+      hitSlop={hitSlop ?? (size === "sm" ? 4 : undefined)}
       accessibilityRole={accessibilityRole ?? "button"}
+      accessibilityLabel={stableAccessibilityLabel}
       accessibilityState={{
         ...accessibilityState,
         disabled: isDisabled,
@@ -134,8 +165,10 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
     >
       {({ pressed }) => (
         <MotiView
-          animate={tapScale.animate(pressed && !isDisabled)}
-          transition={tapScale.transition}
+          animate={tapScale.animate(!reduceMotion && pressed && !isDisabled)}
+          transition={
+            reduceMotion ? { type: "timing", duration: 0 } : tapScale.transition
+          }
           // The wrapper must not consume the layout — only drive the
           // scale transform so the Pressable's hit-box stays accurate.
           style={{ flexDirection: "row", alignItems: "center" }}

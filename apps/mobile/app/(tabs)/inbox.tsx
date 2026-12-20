@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, View } from "react-native";
 import { router } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
-import { useQueryClient } from "@tanstack/react-query";
-import { Archive, Inbox, MessageCircle } from "lucide-react-native";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { Archive, Inbox, MessageCircle, Tag } from "lucide-react-native";
 
 import {
   FEATURE_FLAGS,
@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useConversations } from "@/hooks/use-conversations";
 import { usePresence } from "@/hooks/use-presence";
+import { fetchReceivedOffers, fetchSentOffers } from "@/lib/api/offers";
 import {
   ConversationListItem,
   ConversationListItemSkeleton,
@@ -20,7 +21,7 @@ import {
 import { TabHeader } from "@/components/layout";
 import { AuthRequired, EmptyState, ErrorState } from "@/components/shared";
 import { FeatureGate } from "@/components/feature-flags/feature-gate";
-import { Button, Input } from "@/components/ui";
+import { Button, Input, Text } from "@/components/ui";
 import { useThemeColor } from "@/lib/theme-colors";
 
 function InboxContent() {
@@ -43,6 +44,28 @@ function InboxContent() {
   const conversations = useMemo(
     () => data?.pages.flatMap((page) => page.conversations) ?? [],
     [data],
+  );
+  const [receivedOffersQuery, sentOffersQuery] = useQueries({
+    queries: [
+      {
+        queryKey: queryKeys.offers.received(),
+        queryFn: fetchReceivedOffers,
+        enabled: !!user,
+      },
+      {
+        queryKey: queryKeys.offers.sent(),
+        queryFn: fetchSentOffers,
+        enabled: !!user,
+      },
+    ],
+  });
+  const pendingOfferCount = useMemo(
+    () =>
+      (receivedOffersQuery.data?.filter((offer) => offer.status === "PENDING")
+        .length ?? 0) +
+      (sentOffersQuery.data?.filter((offer) => offer.status === "PENDING")
+        .length ?? 0),
+    [receivedOffersQuery.data, sentOffersQuery.data],
   );
 
   // Realtime is centralised in `useInboxChannel` (mounted in
@@ -120,6 +143,29 @@ function InboxContent() {
           accessibilityLabel="Rechercher une conversation"
           returnKeyType="search"
         />
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-2 w-full"
+          onPress={() => router.push("/offers")}
+          leftIcon={<Tag size={16} color={primary} />}
+          accessibilityLabel={`Mes offres${pendingOfferCount > 0 ? `, ${pendingOfferCount} en attente` : ""}`}
+          accessibilityHint="Ouvre les offres reçues et envoyées"
+        >
+          <View className="flex-row items-center gap-2">
+            <Text className="text-sm font-semibold">Mes offres</Text>
+            {pendingOfferCount > 0 ? (
+              <View
+                accessible={false}
+                className="h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5"
+              >
+                <Text className="text-[11px] font-bold text-primary-foreground">
+                  {pendingOfferCount}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </Button>
       </View>
 
       {isLoading ? (

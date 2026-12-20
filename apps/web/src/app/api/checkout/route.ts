@@ -16,10 +16,88 @@ import {
 import { stripeIdempotencyKeys } from "@/lib/stripe/idempotency";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import {
+  SHIPPING_COUNTRIES,
   FEATURE_FLAGS,
+  type Database,
   type CheckoutResponse,
   type MobileCheckoutResponse,
+  type ShippingEstimate,
 } from "@deckdealr/shared";
+import { z } from "zod";
+
+const shippingEstimateQuerySchema = z.object({
+  listing_id: z.string().uuid(),
+  shipping_country: z.enum(SHIPPING_COUNTRIES),
+});
+
+type ExistingCheckoutTransaction = {
+  id: string;
+  stripe_checkout_session_id: string | null;
+  stripe_payment_intent_id: string | null;
+  shipping_recipient_name?: string | null;
+};
+
+type TransactionInsert =
+  Database["public"]["Tables"]["transactions"]["Insert"] & {
+    shipping_recipient_name?: string;
+  };
+
+export async function GET(request: Request) {
+  const { user } = await getRequestUser(request);
+  if (!user) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  const url = new URL(request.url);
+  const validation = shippingEstimateQuerySchema.safeParse({
+    listing_id: url.searchParams.get("listing_id"),
+    shipping_country: url.searchParams.get("shipping_country"),
+  });
+  if (!validation.success) {
+    return NextResponse.json(
+      { error: "Paramètres de livraison invalides" },
+      { status: 400 },
+    );
+  }
+
+  const admin = createAdminClient();
+  const { data: listing, error } = await admin
+    .from("listings")
+    .select("delivery_weight_class")
+    .eq("id", validation.data.listing_id)
+    .maybeSingle();
+
+  if (error) {
+    Sentry.captureException(error, {
+      tags: { component: "shipping-estimate" },
+    });
+    return NextResponse.json(
+      { error: "Estimation de livraison indisponible" },
+      { status: 500 },
+    );
+  }
+  if (!listing) {
+    return NextResponse.json({ error: "Annonce introuvable" }, { status: 404 });
+  }
+
+  const amount = await getShippingCost(
+    "FR",
+    validation.data.shipping_country,
+    listing.delivery_weight_class ?? "standard",
+  );
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return NextResponse.json(
+      { error: "Estimation de livraison indisponible" },
+      { status: 503 },
+    );
+  }
+
+  return NextResponse.json({
+    amount,
+    currency: "EUR",
+    estimated: true,
+  } satisfies ShippingEstimate);
+}
 
 export async function POST(request: Request) {
   try {
@@ -73,6 +151,21 @@ export async function POST(request: Request) {
     const url = new URL(request.url);
     const clientType =
       url.searchParams.get("client") === "mobile" ? "mobile" : "web";
+    if (clientType === "mobile" && !validation.data.shipping_recipient_name) {
+      return NextResponse.json(
+        { error: "Nom complet du destinataire requis" },
+        { status: 400 },
+      );
+    }
+    if (
+      clientType === "mobile" &&
+      validation.data.shipping_estimate_amount == null
+    ) {
+      return NextResponse.json(
+        { error: "Estimation de livraison requise" },
+        { status: 400 },
+      );
+    }
     const appUrl =
       clientType === "web"
         ? getAllowedCheckoutOrigin(request.headers.get("origin"))
@@ -87,6 +180,8 @@ export async function POST(request: Request) {
 
     const {
       listing_id,
+      shipping_recipient_name,
+      shipping_estimate_amount,
       shipping_country,
       shipping_address_line,
       shipping_address_city,
@@ -120,23 +215,34 @@ export async function POST(request: Request) {
       listing.reserved_for === user.id;
     const isActive = listing.status === "ACTIVE";
 
-    let existingTx: {
-      id: string;
-      stripe_checkout_session_id: string | null;
-      stripe_payment_intent_id: string | null;
-    } | null = null;
+    let existingTx: ExistingCheckoutTransaction | null = null;
 
     if (listing.status === "LOCKED") {
       const { data } = await admin
         .from("transactions")
-        .select("id, stripe_checkout_session_id, stripe_payment_intent_id")
+        .select("*")
         .eq("listing_id", listing_id)
         .eq("buyer_id", user.id)
         .eq("status", "PENDING_PAYMENT")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      existingTx = data;
+      existingTx = data as ExistingCheckoutTransaction | null;
+    }
+
+    if (
+      clientType === "mobile" &&
+      existingTx &&
+      existingTx.shipping_recipient_name != null &&
+      existingTx.shipping_recipient_name !== shipping_recipient_name
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Le destinataire de cette tentative de paiement est déjà figé. Attendez son expiration avant de modifier l’adresse.",
+        },
+        { status: 409 },
+      );
     }
 
     if (!isActive && !isReservedForMe && !existingTx) {
@@ -156,6 +262,19 @@ export async function POST(request: Request) {
       shipping_country,
       listing.delivery_weight_class ?? "standard",
     );
+    if (
+      clientType === "mobile" &&
+      Math.round((shipping_estimate_amount ?? 0) * 100) !==
+        Math.round(shippingCost * 100)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "L’estimation de livraison a changé. Actualisez le récapitulatif avant de payer.",
+        },
+        { status: 409 },
+      );
+    }
 
     const priceSeller = calcPriceSeller(effectiveDisplayPrice);
     const feeAmount = calcFeeAmount(effectiveDisplayPrice, priceSeller);
@@ -326,25 +445,34 @@ export async function POST(request: Request) {
       Date.now() + LIMITS.CHECKOUT_LOCK_MINUTES * 60 * 1000,
     ).toISOString();
 
+    const transactionPayloadWithRecipient: TransactionInsert = {
+      listing_id,
+      buyer_id: user.id,
+      seller_id: listing.seller_id,
+      total_amount: totalAmount,
+      fee_amount: feeAmount,
+      shipping_cost: shippingCost,
+      status: "PENDING_PAYMENT",
+      expiration_date: expirationDate,
+      listing_title: listing.title,
+      shipping_recipient_name,
+      shipping_address_line,
+      shipping_address_city,
+      shipping_address_postcode,
+      shipping_country,
+    };
+    // Keep generated database types untouched until this migration is applied
+    // and the next Supabase typegen runs. Structural assignment preserves the
+    // new runtime column while presenting the currently generated insert type
+    // to supabase-js.
+    const transactionPayload: Database["public"]["Tables"]["transactions"]["Insert"] =
+      transactionPayloadWithRecipient;
+
     const transactionResult = reuseTransactionId
       ? { data: { id: reuseTransactionId }, error: null }
       : await admin
           .from("transactions")
-          .insert({
-            listing_id,
-            buyer_id: user.id,
-            seller_id: listing.seller_id,
-            total_amount: totalAmount,
-            fee_amount: feeAmount,
-            shipping_cost: shippingCost,
-            status: "PENDING_PAYMENT",
-            expiration_date: expirationDate,
-            listing_title: listing.title,
-            shipping_address_line,
-            shipping_address_city,
-            shipping_address_postcode,
-            shipping_country,
-          })
+          .insert(transactionPayload)
           .select("id")
           .single();
     const { data: transaction, error: txError } = transactionResult;

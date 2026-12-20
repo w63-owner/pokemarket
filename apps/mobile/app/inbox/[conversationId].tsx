@@ -4,6 +4,7 @@ import {
   Pressable,
   RefreshControl,
   View,
+  type AccessibilityActionEvent,
 } from "react-native";
 import { MotiView, AnimatePresence } from "moti";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -27,6 +28,7 @@ import {
   type ConversationRow,
   type ReplySnapshot,
 } from "@/hooks/use-conversation-thread";
+import { useAuth } from "@/hooks/use-auth";
 import {
   ImageLightbox,
   ListingContextBar,
@@ -39,7 +41,7 @@ import {
   TransactionActions,
 } from "@/components/messages";
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { EmptyState } from "@/components/shared";
+import { AuthRequired, EmptyState } from "@/components/shared";
 import { FeatureGate } from "@/components/feature-flags/feature-gate";
 import { Button, Skeleton, Text, toast } from "@/components/ui";
 import { reportConversation } from "@/lib/api/conversations";
@@ -199,7 +201,9 @@ function ConversationThreadContent() {
         <Text variant="muted">Conversation introuvable</Text>
         <Pressable
           onPress={() => router.replace("/(tabs)/inbox")}
-          className="mt-2 rounded-full bg-primary px-4 py-2"
+          accessibilityRole="button"
+          accessibilityLabel="Retour aux messages"
+          className="mt-2 min-h-12 justify-center rounded-full bg-primary px-4 py-2"
         >
           <Text className="font-semibold text-primary-foreground">
             Retour aux messages
@@ -281,6 +285,15 @@ function ConversationThreadContent() {
               }
               style={{ transform: [{ scaleY: -1 }] }}
               contentContainerStyle={{ paddingVertical: 8 }}
+              accessibilityLabel={`Messages avec ${otherUsername}`}
+              accessibilityActions={[
+                { name: "refresh", label: "Actualiser les messages" },
+              ]}
+              onAccessibilityAction={(event: AccessibilityActionEvent) => {
+                if (event.nativeEvent.actionName === "refresh") {
+                  void messagesQuery.refetch();
+                }
+              }}
               onScroll={(e) => {
                 // Inverted list: offset 0 == newest (bottom). Reveal the
                 // jump-to-latest pill once the user scrolls into history.
@@ -305,6 +318,7 @@ function ConversationThreadContent() {
                 <RefreshControl
                   refreshing={messagesQuery.isRefetching}
                   onRefresh={() => messagesQuery.refetch()}
+                  accessibilityLabel="Actualiser les messages"
                   tintColor={colors.primary}
                   style={{ transform: [{ scaleY: -1 }] }}
                 />
@@ -336,7 +350,8 @@ function ConversationThreadContent() {
                     })
                   }
                   accessibilityLabel="Aller au dernier message"
-                  className="size-10 items-center justify-center rounded-full border border-border bg-card shadow-lg"
+                  accessibilityRole="button"
+                  className="size-12 items-center justify-center rounded-full border border-border bg-card shadow-lg"
                 >
                   <ChevronDown size={22} color={colors.foreground} />
                 </Pressable>
@@ -368,6 +383,7 @@ function ConversationThreadContent() {
         onClose={() => setShowConversationOptions(false)}
         conversationId={conversationId}
         otherUserId={conversation.other_user.id}
+        otherUsername={conversation.other_user.username}
         isArchived={conversation.archived_at !== null}
         isMuted={conversation.muted_until !== null}
       />
@@ -383,9 +399,41 @@ function ConversationThreadContent() {
 export default function ConversationThreadScreen() {
   return (
     <FeatureGate flag={FEATURE_FLAGS.MESSAGING} name="La messagerie">
-      <ConversationThreadContent />
+      <ConversationAuthGate />
     </FeatureGate>
   );
+}
+
+function ConversationAuthGate() {
+  const { user, loading: authLoading } = useAuth();
+  const { conversationId } = useLocalSearchParams<{
+    conversationId: string;
+  }>();
+  const colors = useThemeColors();
+
+  if (authLoading) {
+    return <ThreadSkeleton />;
+  }
+
+  if (!user) {
+    const returnTo = `/inbox/${encodeURIComponent(conversationId)}`;
+    return (
+      <SafeAreaView className="flex-1 bg-background" edges={["top", "bottom"]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <MobileHeader fallbackHref="/(tabs)/inbox" title="Conversation" />
+        <View className="flex-1 items-center justify-center px-4">
+          <AuthRequired
+            icon={<MessageCircle size={28} color={colors.mutedForeground} />}
+            title="Connecte-toi pour lire cette conversation"
+            description="Retrouve tes messages et poursuis la discussion depuis ton compte."
+            returnTo={returnTo}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return <ConversationThreadContent />;
 }
 
 function ThreadSkeleton() {

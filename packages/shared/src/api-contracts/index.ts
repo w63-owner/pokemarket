@@ -101,10 +101,18 @@ export type PaymentProvider = "stripe";
 
 export type CheckoutRequest = {
   listing_id: string;
+  shipping_recipient_name?: string;
+  shipping_estimate_amount?: number;
   shipping_country: string;
   shipping_address_line: string;
   shipping_address_city: string;
   shipping_address_postcode: string;
+};
+
+export type ShippingEstimate = {
+  amount: number;
+  currency: "EUR";
+  estimated: true;
 };
 
 /**
@@ -130,6 +138,17 @@ export type MobileCheckoutResponse = {
   ephemeral_key?: string;
   customer_id?: string;
   transaction_id: string;
+};
+
+export type ConfirmReceptionRequest = {
+  transactionId: string;
+  conversationId: string;
+  rating?: number;
+  comment?: string | null;
+};
+
+export type ConfirmReceptionResponse = {
+  success: true;
 };
 
 export type OcrRequest = {

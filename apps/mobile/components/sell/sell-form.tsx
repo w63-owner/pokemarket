@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { View } from "react-native";
+import { TextInput, View } from "react-native";
 import { MotiView, AnimatePresence } from "moti";
 import { ShieldCheck, TrendingUp } from "lucide-react-native";
 import {
@@ -128,11 +128,15 @@ function DecimalPriceInput({
   onChange,
   onBlur,
   hasError,
+  errorMessage,
+  inputRef,
 }: {
   value: number | undefined;
   onChange: (value: number | undefined) => void;
   onBlur: () => void;
   hasError: boolean;
+  errorMessage?: string;
+  inputRef?: RefObject<TextInput | null>;
 }) {
   const [rawValue, setRawValue] = useState(
     value != null && !Number.isNaN(value) ? String(value) : "",
@@ -140,6 +144,12 @@ function DecimalPriceInput({
 
   return (
     <Input
+      ref={inputRef}
+      inputId="sell-price"
+      labelledBy="sell-price-label"
+      label="Prix vendeur"
+      errorMessage={errorMessage}
+      aria-required
       value={rawValue}
       onChangeText={(text) => {
         setRawValue(text);
@@ -147,6 +157,7 @@ function DecimalPriceInput({
       }}
       onBlur={onBlur}
       keyboardType="decimal-pad"
+      returnKeyType="done"
       placeholder="1,00 €"
       error={hasError}
     />
@@ -208,6 +219,8 @@ export function SellForm({
       ...defaultValues,
     },
   });
+  const titleRef = useRef<TextInput>(null);
+  const priceRef = useRef<TextInput>(null);
 
   const isGraded = useWatch({ control, name: "is_graded" });
   const condition = useWatch({ control, name: "condition" });
@@ -253,12 +266,18 @@ export function SellForm({
   return (
     <View className="gap-5">
       <View className="gap-1.5">
-        <Label>Titre de l&apos;annonce</Label>
+        <Label id="sell-title-label">Titre de l&apos;annonce</Label>
         <Controller
           control={control}
           name="title"
           render={({ field: { value, onChange, onBlur } }) => (
             <Input
+              ref={titleRef}
+              inputId="sell-title"
+              labelledBy="sell-title-label"
+              label="Titre de l’annonce"
+              errorMessage={errors.title?.message}
+              aria-required
               value={value ?? ""}
               onChangeText={onChange}
               onBlur={onBlur}
@@ -269,16 +288,20 @@ export function SellForm({
             />
           )}
         />
-        <FieldError message={errors.title?.message} />
       </View>
 
       <View className="gap-1.5">
-        <Label>Description de la carte</Label>
+        <Label id="sell-description-label">Description de la carte</Label>
         <Controller
           control={control}
           name="description"
           render={({ field: { value, onChange, onBlur } }) => (
             <Input
+              inputId="sell-description"
+              labelledBy="sell-description-label"
+              label="Description de la carte"
+              hint="Décris honnêtement l’état réel pour rassurer l’acheteur."
+              errorMessage={errors.description?.message}
               value={value ?? ""}
               onChangeText={onChange}
               onBlur={onBlur}
@@ -292,20 +315,19 @@ export function SellForm({
             />
           )}
         />
-        <Text variant="caption">
-          Décris honnêtement l’état réel pour rassurer l’acheteur.
-        </Text>
-        <FieldError message={errors.description?.message} />
       </View>
 
       <View className="flex-row gap-3">
         <View className="flex-1 gap-1.5">
-          <Label>Série (Set)</Label>
+          <Label id="sell-series-label">Série (Set)</Label>
           <Controller
             control={control}
             name="card_series"
             render={({ field: { value, onChange, onBlur } }) => (
               <Input
+                inputId="sell-series"
+                labelledBy="sell-series-label"
+                label="Série"
                 value={value ?? ""}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -316,12 +338,15 @@ export function SellForm({
           />
         </View>
         <View className="flex-1 gap-1.5">
-          <Label>Bloc</Label>
+          <Label id="sell-block-label">Bloc</Label>
           <Controller
             control={control}
             name="card_block"
             render={({ field: { value, onChange, onBlur } }) => (
               <Input
+                inputId="sell-block"
+                labelledBy="sell-block-label"
+                label="Bloc"
                 value={value ?? ""}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -335,12 +360,15 @@ export function SellForm({
 
       <View className="flex-row gap-3">
         <View className="flex-1 gap-1.5">
-          <Label>Numéro</Label>
+          <Label id="sell-number-label">Numéro</Label>
           <Controller
             control={control}
             name="card_number"
             render={({ field: { value, onChange, onBlur } }) => (
               <Input
+                inputId="sell-number"
+                labelledBy="sell-number-label"
+                label="Numéro de carte"
                 value={value ?? ""}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -350,12 +378,15 @@ export function SellForm({
           />
         </View>
         <View className="flex-1 gap-1.5">
-          <Label>Langue</Label>
+          <Label id="sell-language-label">Langue</Label>
           <Controller
             control={control}
             name="card_language"
             render={({ field: { value, onChange } }) => (
               <Select
+                selectId="sell-language"
+                labelledBy="sell-language-label"
+                accessibilityLabel="Langue de la carte"
                 value={toCardLanguageSelectValue(value) || null}
                 onValueChange={onChange}
                 options={LANGUAGE_OPTIONS}
@@ -368,12 +399,15 @@ export function SellForm({
       </View>
 
       <View className="gap-1.5">
-        <Label>Rareté</Label>
+        <Label id="sell-rarity-label">Rareté</Label>
         <Controller
           control={control}
           name="card_rarity"
           render={({ field: { value, onChange } }) => (
             <Select
+              selectId="sell-rarity"
+              labelledBy="sell-rarity-label"
+              accessibilityLabel="Rareté de la carte"
               value={value ?? null}
               onValueChange={onChange}
               options={RARITY_SELECT_OPTIONS}
@@ -385,12 +419,15 @@ export function SellForm({
       </View>
 
       <View className="gap-1.5">
-        <Label>Illustrateur</Label>
+        <Label id="sell-illustrator-label">Illustrateur</Label>
         <Controller
           control={control}
           name="card_illustrator"
           render={({ field: { value, onChange, onBlur } }) => (
             <Input
+              inputId="sell-illustrator"
+              labelledBy="sell-illustrator-label"
+              label="Illustrateur"
               value={value ?? ""}
               onChangeText={onChange}
               onBlur={onBlur}
@@ -403,14 +440,21 @@ export function SellForm({
 
       <View className="flex-row items-center justify-between rounded-2xl border border-border bg-card p-3">
         <View className="flex-1 gap-0.5">
-          <Label>Carte gradée</Label>
-          <Text variant="caption">Gradée par un organisme officiel</Text>
+          <Label id="sell-graded-label">Carte gradée</Label>
+          <Text nativeID="sell-graded-hint" variant="caption">
+            Gradée par un organisme officiel
+          </Text>
         </View>
         <Controller
           control={control}
           name="is_graded"
           render={({ field: { value, onChange } }) => (
-            <Switch checked={!!value} onCheckedChange={onChange} />
+            <Switch
+              checked={!!value}
+              onCheckedChange={onChange}
+              accessibilityLabel="Carte gradée"
+              accessibilityHint="Indique si la carte est gradée par un organisme officiel."
+            />
           )}
         />
       </View>
@@ -426,12 +470,17 @@ export function SellForm({
             className="gap-4"
           >
             <View className="gap-1.5">
-              <Label>Organisme de gradation</Label>
+              <Label id="sell-grading-company-label">
+                Organisme de gradation
+              </Label>
               <Controller
                 control={control}
                 name="grading_company"
                 render={({ field: { value, onChange } }) => (
                   <Select
+                    selectId="sell-grading-company"
+                    labelledBy="sell-grading-company-label"
+                    accessibilityLabel="Organisme de gradation"
                     value={value ?? null}
                     onValueChange={onChange}
                     options={GRADING_OPTIONS}
@@ -443,12 +492,17 @@ export function SellForm({
               <FieldError message={errors.grading_company?.message} />
             </View>
             <View className="gap-1.5">
-              <Label>Note (1-10)</Label>
+              <Label id="sell-grade-label">Note (1-10)</Label>
               <Controller
                 control={control}
                 name="grade_note"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
+                    inputId="sell-grade"
+                    labelledBy="sell-grade-label"
+                    label="Note de gradation"
+                    errorMessage={errors.grade_note?.message}
+                    aria-required
                     value={
                       value != null && !Number.isNaN(value) ? String(value) : ""
                     }
@@ -458,12 +512,12 @@ export function SellForm({
                     }}
                     onBlur={onBlur}
                     keyboardType="decimal-pad"
+                    returnKeyType="done"
                     placeholder="9.5"
                     error={!!errors.grade_note}
                   />
                 )}
               />
-              <FieldError message={errors.grade_note?.message} />
             </View>
           </MotiView>
         ) : (
@@ -475,12 +529,15 @@ export function SellForm({
             transition={{ type: "timing", duration: duration.fast }}
             className="gap-1.5"
           >
-            <Label>État de la carte</Label>
+            <Label id="sell-condition-label">État de la carte</Label>
             <Controller
               control={control}
               name="condition"
               render={({ field: { value, onChange } }) => (
                 <Select
+                  selectId="sell-condition"
+                  labelledBy="sell-condition-label"
+                  accessibilityLabel="État de la carte"
                   value={value ?? null}
                   onValueChange={onChange}
                   options={CONDITION_OPTIONS}
@@ -495,7 +552,7 @@ export function SellForm({
       </AnimatePresence>
 
       <View className="gap-1.5">
-        <Label>Prix vendeur</Label>
+        <Label id="sell-price-label">Prix vendeur</Label>
         <Controller
           control={control}
           name="price_seller"
@@ -505,10 +562,11 @@ export function SellForm({
               onChange={onChange}
               onBlur={onBlur}
               hasError={!!errors.price_seller}
+              errorMessage={errors.price_seller?.message}
+              inputRef={priceRef}
             />
           )}
         />
-        <FieldError message={errors.price_seller?.message} />
         {canRecommend && isPriceLoading ? (
           <Skeleton className="mt-1 h-16 w-full rounded-xl" />
         ) : recommendation ? (
@@ -549,7 +607,10 @@ export function SellForm({
       </View>
 
       <Button
-        onPress={handleSubmit(onSubmit)}
+        onPress={handleSubmit(onSubmit, (invalid) => {
+          if (invalid.title) titleRef.current?.focus();
+          else if (invalid.price_seller) priceRef.current?.focus();
+        })}
         loading={isLoading}
         className="mt-2"
       >

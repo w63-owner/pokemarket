@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
-import { Link, router } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,16 +27,28 @@ import {
   isBiometryEnabled,
   unlockWithBiometry,
 } from "@/lib/biometry";
+import {
+  getSafeReturnTo,
+  registerHref,
+  type ReturnToParam,
+} from "@/lib/routes/return-to";
 import { useThemeColor } from "@/lib/theme-colors";
 
 type FormValues = z.infer<typeof loginSchema>;
 
 export default function LoginScreen() {
+  const { returnTo: returnToParam } = useLocalSearchParams<{
+    returnTo?: ReturnToParam;
+  }>();
+  const returnTo = getSafeReturnTo(returnToParam);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState("Biométrie");
   const [biometricBusy, setBiometricBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
   const foreground = useThemeColor("foreground");
   const {
     control,
@@ -68,7 +80,7 @@ export default function LoginScreen() {
     const result = await unlockWithBiometry();
     setBiometricBusy(false);
     if (result.ok) {
-      router.replace("/(tabs)");
+      router.replace(returnTo as never);
       return;
     }
     if (result.reason === "biometry-failed") {
@@ -82,14 +94,17 @@ export default function LoginScreen() {
   };
 
   const onSubmit = handleSubmit(async (values) => {
+    setSubmitError(null);
     setSubmitting(true);
     const { error } = await supabase.auth.signInWithPassword(values);
     setSubmitting(false);
     if (error) {
       toast.error("Connexion échouée", error.message);
+      setSubmitError(`Connexion échouée. ${error.message}`);
+      emailRef.current?.focus();
       return;
     }
-    router.replace("/(tabs)");
+    router.replace(returnTo as never);
   });
 
   return (
@@ -108,6 +123,7 @@ export default function LoginScreen() {
 
           <GoogleAuthButton
             mode="login"
+            returnTo={returnTo}
             loading={googleSubmitting}
             disabled={submitting}
             onLoadingChange={setGoogleSubmitting}
@@ -117,12 +133,18 @@ export default function LoginScreen() {
 
           <View className="gap-4">
             <View className="gap-2">
-              <Label>Email</Label>
+              <Label id="login-email-label">Email</Label>
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
+                    ref={emailRef}
+                    inputId="login-email"
+                    labelledBy="login-email-label"
+                    label="Email"
+                    errorMessage={errors.email?.message}
+                    aria-required
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -132,19 +154,17 @@ export default function LoginScreen() {
                     textContentType="emailAddress"
                     placeholder="vous@exemple.com"
                     error={!!errors.email}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => passwordRef.current?.focus()}
                   />
                 )}
               />
-              {errors.email ? (
-                <Text variant="caption" className="text-destructive">
-                  {errors.email.message}
-                </Text>
-              ) : null}
             </View>
 
             <View className="gap-2">
               <View className="flex-row items-center justify-between">
-                <Label>Mot de passe</Label>
+                <Label id="login-password-label">Mot de passe</Label>
                 <Link href="/(auth)/forgot-password" asChild>
                   <Pressable hitSlop={8}>
                     <Text className="text-sm text-primary">Oublié ?</Text>
@@ -156,6 +176,12 @@ export default function LoginScreen() {
                 name="password"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
+                    ref={passwordRef}
+                    inputId="login-password"
+                    labelledBy="login-password-label"
+                    label="Mot de passe"
+                    errorMessage={errors.password?.message}
+                    aria-required
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -165,16 +191,23 @@ export default function LoginScreen() {
                     textContentType="password"
                     placeholder="••••••••"
                     error={!!errors.password}
+                    returnKeyType="done"
+                    onSubmitEditing={onSubmit}
                   />
                 )}
               />
-              {errors.password ? (
-                <Text variant="caption" className="text-destructive">
-                  {errors.password.message}
-                </Text>
-              ) : null}
             </View>
           </View>
+
+          {submitError ? (
+            <Text
+              className="text-sm text-destructive"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+            >
+              {submitError}
+            </Text>
+          ) : null}
 
           <Button
             onPress={onSubmit}
@@ -199,7 +232,7 @@ export default function LoginScreen() {
 
           <View className="flex-row items-center justify-center gap-1">
             <Text variant="muted">Pas encore de compte ?</Text>
-            <Link href="/(auth)/register" asChild>
+            <Link href={registerHref(returnTo)} asChild>
               <Pressable hitSlop={4}>
                 <Text className="font-semibold text-primary">
                   S&apos;inscrire

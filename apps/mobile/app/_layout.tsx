@@ -15,7 +15,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
-import { StripeProvider } from "@stripe/stripe-react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { useColorScheme } from "nativewind";
@@ -23,10 +22,10 @@ import { FEATURE_FLAGS } from "@deckdealr/shared";
 
 import { initSentry, Sentry } from "@/lib/sentry";
 import { recordChannelCount, recordColdStart } from "@/lib/metrics";
-import { env } from "@/lib/env";
 import { setupAuthAutoRefresh } from "@/lib/supabase";
 import { ToastViewport } from "@/components/ui/toast";
 import { OfflineBanner } from "@/components/layout";
+import { AppStripeProvider } from "@/components/providers/app-stripe-provider";
 import { ProfileCompletionGuard } from "@/components/auth/profile-completion-guard";
 import { AnimatedSplash } from "@/components/splash/animated-splash";
 import { useEffectiveTheme } from "@/lib/stores/theme";
@@ -39,7 +38,7 @@ import { queryClient } from "@/lib/query/client";
 import { setupQueryManagers } from "@/lib/query/setup";
 import { persistOptions } from "@/lib/query/persister";
 import { getActiveChannelCount } from "@/hooks/use-realtime";
-import { setupNotificationListeners } from "@/lib/notifications";
+import { setupNotificationListeners } from "@/lib/notifications/platform";
 
 // Captured as early as possible during JS bundle evaluation so the
 // cold-start metric measures "JS eval -> usable UI" — the latency the
@@ -145,10 +144,7 @@ function RootLayout() {
           the keyboard on Android — see app.json `edgeToEdgeEnabled: true`). */}
       <KeyboardProvider>
         <SafeAreaProvider>
-          <StripeProvider
-            publishableKey={env.STRIPE_PUBLISHABLE_KEY}
-            merchantIdentifier="merchant.app.pokemarket"
-          >
+          <AppStripeProvider>
             <BottomSheetModalProvider>
               <StatusBar style={effectiveTheme === "dark" ? "light" : "dark"} />
               <Stack screenOptions={{ headerShown: false }} />
@@ -163,7 +159,7 @@ function RootLayout() {
                   thanks to its internal `phase === "done"` short-circuit. */}
               <AnimatedSplash />
             </BottomSheetModalProvider>
-          </StripeProvider>
+          </AppStripeProvider>
         </SafeAreaProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

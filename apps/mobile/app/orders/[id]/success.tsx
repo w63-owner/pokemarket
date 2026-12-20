@@ -7,6 +7,7 @@ import { MotiView } from "moti";
 import ConfettiCannon from "react-native-confetti-cannon";
 import {
   CheckCircle2,
+  Clock3,
   Home,
   MessageCircle,
   ShoppingBag,
@@ -35,10 +36,14 @@ const CONFETTI_COLORS = [
 ];
 
 const STATUS_COPY: Record<string, { title: string; description: string }> = {
+  PENDING_PAYMENT: {
+    title: "Paiement en cours de validation",
+    description:
+      "Nous attendons la confirmation définitive du prestataire de paiement. La commande n'est pas encore confirmée.",
+  },
   PAID: {
     title: "Commande confirmée !",
-    description:
-      "Votre paiement est en cours de validation. Le vendeur sera notifié et préparera l'envoi de votre carte.",
+    description: "Le paiement est confirmé. Le vendeur peut préparer l'envoi.",
   },
   SHIPPED: {
     title: "Commande expédiée",
@@ -51,7 +56,7 @@ const STATUS_COPY: Record<string, { title: string; description: string }> = {
   },
 };
 
-const FRESH_STATUSES = new Set(["PAID", "PENDING_PAYMENT"]);
+const FRESH_STATUSES = new Set(["PAID"]);
 
 function getStatusCopy(status: string) {
   return (
@@ -78,7 +83,12 @@ export default function OrderSuccessScreen() {
   const colors = useThemeColors();
   const queryClient = useQueryClient();
 
-  const { data: transaction, isLoading } = useQuery({
+  const {
+    data: transaction,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["transactions", "buyer", id],
     queryFn: () => fetchTransactionForBuyer(id),
     refetchInterval: (query) => {
@@ -103,7 +113,8 @@ export default function OrderSuccessScreen() {
     enabled:
       !!transaction?.listing_id &&
       !!transaction?.buyer_id &&
-      !!transaction?.seller_id,
+      !!transaction?.seller_id &&
+      transaction.status !== "PENDING_PAYMENT",
     refetchInterval: (query) => (query.state.data ? false : 2000),
     queryFn: async () => {
       const { data, error } = await supabase
@@ -163,24 +174,20 @@ export default function OrderSuccessScreen() {
     }
   }, [transaction]);
 
-  // Trigger an Apple Pay-style success haptic exactly once when the success
-  // copy first becomes visible. We don't want to retrigger on each refetch.
-  // The same flag also gates the confetti cannon so a buyer who briefly
-  // navigates back to this screen doesn't get a second burst.
+  // Success feedback is reserved for a server-observed paid state. A
+  // client-side PaymentSheet result while the transaction is still pending
+  // is deliberately not treated as confirmation.
   const successFiredRef = useRef(false);
   useEffect(() => {
     if (successFiredRef.current) return;
-    const shouldFire =
-      (transaction?.status && transaction.status !== "PENDING_PAYMENT") ||
-      (transaction?.status === "PENDING_PAYMENT" && pollCount > 6);
-    if (shouldFire) {
+    if (transaction?.status === "PAID") {
       successFiredRef.current = true;
       haptic("success");
       if (!reduceMotion) setConfettiVisible(true);
     }
-  }, [transaction, pollCount, reduceMotion]);
+  }, [transaction?.status, reduceMotion]);
 
-  if (isLoading || !transaction) {
+  if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -193,13 +200,44 @@ export default function OrderSuccessScreen() {
     );
   }
 
-  // Treat both PAID and the temporarily-still-PENDING_PAYMENT (waiting on
-  // webhook) the same in the UI so the buyer sees the success state
-  // without a confusing "pending" delay.
+  if (isError) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <Stack.Screen options={{ headerShown: false }} />
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text variant="h3" className="text-center">
+            Impossible de vérifier la commande
+          </Text>
+          <Text variant="muted" className="text-center">
+            Aucun statut de succès ne sera affiché sans confirmation serveur.
+          </Text>
+          <Button onPress={() => void refetch()}>Réessayer</Button>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!transaction) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <Stack.Screen options={{ headerShown: false }} />
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text variant="h3">Commande introuvable</Text>
+          <Button
+            variant="outline"
+            onPress={() => router.replace("/(tabs)/profile" as never)}
+          >
+            Voir mes achats
+          </Button>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   const rawStatus = transaction.status ?? "PENDING_PAYMENT";
-  const observedStatus = rawStatus === "PENDING_PAYMENT" ? "PAID" : rawStatus;
-  const isFresh = FRESH_STATUSES.has(observedStatus);
-  const copy = getStatusCopy(observedStatus);
+  const isPending = rawStatus === "PENDING_PAYMENT";
+  const isFresh = FRESH_STATUSES.has(rawStatus);
+  const copy = getStatusCopy(rawStatus);
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -229,14 +267,26 @@ export default function OrderSuccessScreen() {
             from={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ ...spring.bouncy, delay: 200 }}
-            className="mb-6 items-center justify-center rounded-full bg-primary/10 p-5"
+            className={
+              isPending
+                ? "mb-6 items-center justify-center rounded-full bg-muted p-5"
+                : "mb-6 items-center justify-center rounded-full bg-primary/10 p-5"
+            }
           >
             <View className="relative">
-              <CheckCircle2
-                size={64}
-                color={colors.primary}
-                strokeWidth={1.5}
-              />
+              {isPending ? (
+                <Clock3
+                  size={64}
+                  color={colors.mutedForeground}
+                  strokeWidth={1.5}
+                />
+              ) : (
+                <CheckCircle2
+                  size={64}
+                  color={colors.primary}
+                  strokeWidth={1.5}
+                />
+              )}
               {isFresh ? (
                 <MotiView
                   from={{ scale: 0, opacity: 0 }}
@@ -256,7 +306,7 @@ export default function OrderSuccessScreen() {
 
           <Text variant="muted" className="mb-6 text-center">
             {isFresh
-              ? `Votre paiement de ${formatPrice(transaction.total_amount)} est en cours de validation. Le vendeur sera notifié et préparera l'envoi de votre carte.`
+              ? `Votre paiement de ${formatPrice(transaction.total_amount)} est confirmé. Le vendeur sera notifié et préparera l'envoi de votre carte.`
               : copy.description}
           </Text>
 

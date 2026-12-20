@@ -77,6 +77,7 @@ export function MessageInput({
 
   const trimmed = value.trim();
   const canSend = trimmed.length > 0 && !disabled && !isUploading;
+  const isBusy = !!disabled || isUploading;
 
   const handleSend = useCallback(() => {
     if (!canSend) return;
@@ -128,7 +129,10 @@ export function MessageInput({
       style={{ paddingBottom: bottomPadding }}
     >
       {replyingTo ? (
-        <View className="flex-row items-center gap-2 px-3 pt-2">
+        <View
+          accessibilityLiveRegion="polite"
+          className="flex-row items-center gap-2 px-3 pt-2"
+        >
           <View className="min-w-0 flex-1">
             <QuotedMessage
               reply={replyingTo}
@@ -138,9 +142,9 @@ export function MessageInput({
           </View>
           <Pressable
             onPress={onCancelReply}
-            hitSlop={8}
-            accessibilityLabel="Annuler la réponse"
-            className="size-7 items-center justify-center rounded-full bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={`Annuler la réponse à ${replyingTo.sender_id === currentUserId ? "vous-même" : otherUsername}`}
+            className="size-12 items-center justify-center rounded-full bg-muted"
           >
             <X size={15} color={colors.mutedForeground} />
           </Pressable>
@@ -151,10 +155,17 @@ export function MessageInput({
         <Pressable
           onPress={handlePickImage}
           disabled={disabled || isUploading || !onSendImage}
-          hitSlop={6}
-          accessibilityLabel="Envoyer une image"
+          accessibilityRole="button"
+          accessibilityLabel={
+            isUploading ? "Envoi de l’image en cours" : "Joindre une image"
+          }
+          accessibilityHint="Ouvre la galerie photos"
+          accessibilityState={{
+            disabled: !!disabled || isUploading || !onSendImage,
+            busy: isUploading,
+          }}
           className={cn(
-            "h-9 w-9 items-center justify-center rounded-full",
+            "size-12 items-center justify-center rounded-full",
             (disabled || isUploading || !onSendImage) && "opacity-50",
           )}
         >
@@ -174,6 +185,13 @@ export function MessageInput({
           multiline
           maxLength={LIMITS.MAX_MESSAGE_LENGTH}
           editable={!disabled && !isUploading}
+          accessibilityLabel={
+            replyingTo
+              ? `Message en réponse à ${replyingTo.sender_id === currentUserId ? "vous-même" : otherUsername}`
+              : `Message à ${otherUsername}`
+          }
+          accessibilityHint={`Saisissez jusqu’à ${LIMITS.MAX_MESSAGE_LENGTH} caractères`}
+          accessibilityState={{ disabled: isBusy }}
           className={cn(
             "max-h-28 min-h-9 flex-1 rounded-2xl border border-border bg-muted/30 px-3.5 py-2 text-sm text-foreground",
             (disabled || isUploading) && "opacity-50",
@@ -188,9 +206,25 @@ export function MessageInput({
           <Pressable
             onPress={handleSend}
             disabled={!canSend}
-            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={
+              disabled
+                ? replyingTo
+                  ? "Envoi de la réponse en cours"
+                  : "Envoi du message en cours"
+                : replyingTo
+                  ? "Envoyer la réponse"
+                  : "Envoyer le message"
+            }
+            accessibilityHint={
+              replyingTo ? `Envoie la réponse à ${otherUsername}` : undefined
+            }
+            accessibilityState={{
+              disabled: !canSend,
+              busy: !!disabled,
+            }}
             className={cn(
-              "h-9 w-9 items-center justify-center rounded-full bg-primary",
+              "size-12 items-center justify-center rounded-full bg-primary",
               !canSend && "opacity-50",
             )}
           >

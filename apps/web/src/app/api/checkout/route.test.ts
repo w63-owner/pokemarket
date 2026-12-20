@@ -152,6 +152,8 @@ function activeListingScenario() {
 
 const validBody = {
   listing_id: LISTING_ID,
+  shipping_recipient_name: "Sacha Ketchum",
+  shipping_estimate_amount: 0.02,
   shipping_country: "FR",
   shipping_address_line: "1 rue de la Paix",
   shipping_address_city: "Paris",
@@ -248,6 +250,9 @@ describe("checkout — listing-status guards", () => {
     });
     expect(db.state.transactions).toHaveLength(1);
     expect(db.state.transactions[0].status).toBe("PENDING_PAYMENT");
+    expect(db.state.transactions[0].shipping_recipient_name).toBe(
+      "Sacha Ketchum",
+    );
     expect(stripeCreate.mock.calls[0][0]).not.toHaveProperty(
       "payment_method_types",
     );
@@ -523,6 +528,39 @@ describe("checkout — CHAOS", () => {
 });
 
 describe("checkout — mobile (?client=mobile)", () => {
+  it("rejects a stale shipping estimate before locking the listing", async () => {
+    const db = createMockDb(activeListingScenario());
+    mockClient = db.client;
+
+    const res = await POST(
+      makeReq(
+        { ...validBody, shipping_estimate_amount: 9.99 },
+        { client: "mobile" },
+      ),
+    );
+
+    expect(res.status).toBe(409);
+    expect(db.state.listings[0].status).toBe("ACTIVE");
+    expect(db.state.transactions).toHaveLength(0);
+    expect(piCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing recipient name before creating a transaction", async () => {
+    const db = createMockDb(activeListingScenario());
+    mockClient = db.client;
+
+    const res = await POST(
+      makeReq(
+        { ...validBody, shipping_recipient_name: undefined },
+        { client: "mobile" },
+      ),
+    );
+
+    expect(res.status).toBe(400);
+    expect(db.state.transactions).toHaveLength(0);
+    expect(piCreate).not.toHaveBeenCalled();
+  });
+
   it("returns a Stripe PaymentIntent payload, not the legacy Checkout Session URL", async () => {
     const db = createMockDb(activeListingScenario());
     mockClient = db.client;

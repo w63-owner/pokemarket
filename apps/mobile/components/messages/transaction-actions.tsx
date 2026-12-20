@@ -284,37 +284,55 @@ function ConfirmReceptionBar({
   listingId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"confirmation" | "review">("confirmation");
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
 
   const confirm = useConfirmReception();
   const colors = useThemeColors();
 
-  const handleSubmit = useCallback(() => {
-    if (rating < 1 || rating > 5 || confirm.isPending) return;
-    confirm.mutate(
-      {
-        transactionId,
-        conversationId,
-        listingId,
-        rating,
-        comment: comment.trim() || null,
-      },
-      {
-        onSuccess: () => {
-          setOpen(false);
-          setRating(0);
-          setComment("");
-          toast.success("Réception confirmée !", "Merci pour votre avis.");
+  const handleSubmit = useCallback(
+    (includeReview: boolean) => {
+      if (confirm.isPending || (includeReview && (rating < 1 || rating > 5))) {
+        return;
+      }
+      confirm.mutate(
+        {
+          transactionId,
+          conversationId,
+          listingId,
+          // The API contract accepts an omitted rating. The mutation wrapper
+          // still has its legacy required-number type, so `never` preserves
+          // the runtime `undefined` until that wrapper can adopt the contract.
+          rating: includeReview ? rating : (undefined as never),
+          comment: includeReview ? comment.trim() || null : null,
         },
-        onError: (err: unknown) => {
-          const message =
-            err instanceof Error ? err.message : "Action impossible";
-          toast.error("Impossible de confirmer", message);
+        {
+          onSuccess: () => {
+            setOpen(false);
+            setStep("confirmation");
+            setRating(0);
+            setComment("");
+            toast.success(
+              "Réception confirmée !",
+              includeReview ? "Merci pour votre avis." : undefined,
+            );
+          },
+          onError: (err: unknown) => {
+            const message =
+              err instanceof Error ? err.message : "Action impossible";
+            toast.error("Impossible de confirmer", message);
+          },
         },
-      },
-    );
-  }, [confirm, transactionId, conversationId, listingId, rating, comment]);
+      );
+    },
+    [confirm, transactionId, conversationId, listingId, rating, comment],
+  );
+
+  const handleOpenChange = useCallback((nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) setStep("confirmation");
+  }, []);
 
   return (
     <>
@@ -327,62 +345,106 @@ function ConfirmReceptionBar({
           <View className="flex-row items-center gap-1.5">
             <CheckCircle2 size={14} color={colors.primaryForeground} />
             <Text className="text-sm font-semibold text-primary-foreground">
-              Confirmer
+              Confirmer la réception
             </Text>
           </View>
         </Button>
       </View>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 24 }}
         >
-          <View className="gap-1.5">
-            <Text variant="h4">Confirmer la réception</Text>
-            <Text variant="muted">
-              Notez le vendeur pour finaliser la transaction.
-            </Text>
-          </View>
+          {step === "confirmation" ? (
+            <>
+              <View className="gap-1.5">
+                <Text variant="h4">Avez-vous reçu votre commande ?</Text>
+                <Text variant="muted">
+                  Confirmer la réception finalisera la transaction et
+                  déclenchera le versement au vendeur.
+                </Text>
+              </View>
+              <View className="mt-4 rounded-xl bg-muted/60 p-3">
+                <Text className="text-sm font-medium">
+                  Vérifiez la carte avant de continuer
+                </Text>
+                <Text variant="caption" className="mt-1">
+                  En cas de problème, revenez en arrière et ouvrez un litige.
+                </Text>
+              </View>
+              <Button
+                className="mt-5"
+                size="lg"
+                onPress={() => setStep("review")}
+                leftIcon={
+                  <CheckCircle2 size={18} color={colors.primaryForeground} />
+                }
+              >
+                Confirmer la réception
+              </Button>
+            </>
+          ) : (
+            <>
+              <View className="gap-1.5">
+                <Text variant="h4">Avis optionnel</Text>
+                <Text variant="muted">
+                  Vous pouvez noter le vendeur maintenant, ou confirmer sans
+                  laisser d&apos;avis.
+                </Text>
+              </View>
 
-          <View className="mt-4 gap-4">
-            <View className="gap-1.5">
-              <Label>
-                Votre note <Text className="text-destructive">*</Text>
-              </Label>
-              <StarPicker value={rating} onChange={setRating} />
-              {rating === 0 ? (
-                <Text variant="caption">Touchez une étoile pour noter</Text>
-              ) : null}
-            </View>
+              <View className="mt-4 gap-4">
+                <View className="gap-1.5">
+                  <Label>Votre note (optionnelle)</Label>
+                  <StarPicker value={rating} onChange={setRating} />
+                  {rating === 0 ? (
+                    <Text variant="caption">Touchez une étoile pour noter</Text>
+                  ) : null}
+                </View>
 
-            <View className="gap-1.5">
-              <Label>Commentaire (optionnel)</Label>
-              <Textarea
-                withinSheet
-                placeholder="Partagez votre expérience…"
-                value={comment}
-                onChangeText={setComment}
-                numberOfLines={3}
-                editable={!confirm.isPending}
-              />
-            </View>
-          </View>
-
-          <Button
-            className="mt-5"
-            size="lg"
-            loading={confirm.isPending}
-            onPress={handleSubmit}
-            disabled={rating < 1}
-            leftIcon={
-              confirm.isPending ? null : (
-                <CheckCircle2 size={18} color={colors.primaryForeground} />
-              )
-            }
-          >
-            Confirmer et noter
-          </Button>
+                {rating > 0 ? (
+                  <View className="gap-1.5">
+                    <Label>Commentaire (optionnel)</Label>
+                    <Textarea
+                      withinSheet
+                      placeholder="Partagez votre expérience…"
+                      value={comment}
+                      onChangeText={setComment}
+                      numberOfLines={3}
+                      editable={!confirm.isPending}
+                    />
+                  </View>
+                ) : null}
+              </View>
+              <View className="mt-5 gap-2">
+                <Button
+                  size="lg"
+                  loading={confirm.isPending}
+                  onPress={() => handleSubmit(rating > 0)}
+                  leftIcon={
+                    confirm.isPending ? null : (
+                      <CheckCircle2
+                        size={18}
+                        color={colors.primaryForeground}
+                      />
+                    )
+                  }
+                >
+                  {rating > 0
+                    ? "Confirmer et publier l'avis"
+                    : "Confirmer sans avis"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onPress={() => setStep("confirmation")}
+                  disabled={confirm.isPending}
+                >
+                  Retour
+                </Button>
+              </View>
+            </>
+          )}
         </SheetScrollView>
       </Sheet>
     </>

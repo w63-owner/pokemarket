@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Linking, Pressable, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import { Linking, Pressable, TextInput, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,14 +24,27 @@ import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { supabase } from "@/lib/supabase";
 import { useThemeColors } from "@/lib/theme-colors";
 import { env } from "@/lib/env";
+import {
+  getSafeReturnTo,
+  loginHref,
+  type ReturnToParam,
+} from "@/lib/routes/return-to";
 
 type FormValues = z.infer<typeof registerSchema>;
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { returnTo: returnToParam } = useLocalSearchParams<{
+    returnTo?: ReturnToParam;
+  }>();
+  const returnTo = getSafeReturnTo(returnToParam);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [checkingConfirmation, setCheckingConfirmation] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const usernameRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(
     null,
   );
@@ -51,11 +64,12 @@ export default function RegisterScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace("/(auth)/login");
+      router.replace(loginHref(returnTo));
     }
   };
 
   const onSubmit = handleSubmit(async ({ email, password, username }) => {
+    setSubmitError(null);
     setSubmitting(true);
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -68,10 +82,12 @@ export default function RegisterScreen() {
     setSubmitting(false);
     if (error) {
       toast.error("Inscription échouée", error.message);
+      setSubmitError(`Inscription échouée. ${error.message}`);
+      usernameRef.current?.focus();
       return;
     }
     if (data.session) {
-      router.replace("/(tabs)");
+      router.replace(returnTo as never);
       return;
     }
     setConfirmationEmail(email);
@@ -94,7 +110,7 @@ export default function RegisterScreen() {
       return;
     }
 
-    router.replace("/(tabs)");
+    router.replace(returnTo as never);
   }
 
   if (confirmationEmail) {
@@ -154,6 +170,7 @@ export default function RegisterScreen() {
 
           <GoogleAuthButton
             mode="register"
+            returnTo={returnTo}
             loading={googleSubmitting}
             disabled={submitting}
             onLoadingChange={setGoogleSubmitting}
@@ -163,12 +180,19 @@ export default function RegisterScreen() {
 
           <View className="gap-4">
             <View className="gap-2">
-              <Label>Pseudo</Label>
+              <Label id="register-username-label">Pseudo</Label>
               <Controller
                 control={control}
                 name="username"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
+                    ref={usernameRef}
+                    inputId="register-username"
+                    labelledBy="register-username-label"
+                    label="Pseudo"
+                    hint="Entre 3 et 30 caractères."
+                    errorMessage={errors.username?.message}
+                    aria-required
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -176,23 +200,27 @@ export default function RegisterScreen() {
                     autoCorrect={false}
                     placeholder="pikachu_master"
                     error={!!errors.username}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => emailRef.current?.focus()}
                   />
                 )}
               />
-              {errors.username ? (
-                <Text variant="caption" className="text-destructive">
-                  {errors.username.message}
-                </Text>
-              ) : null}
             </View>
 
             <View className="gap-2">
-              <Label>Email</Label>
+              <Label id="register-email-label">Email</Label>
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
+                    ref={emailRef}
+                    inputId="register-email"
+                    labelledBy="register-email-label"
+                    label="Email"
+                    errorMessage={errors.email?.message}
+                    aria-required
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -202,23 +230,28 @@ export default function RegisterScreen() {
                     textContentType="emailAddress"
                     placeholder="vous@exemple.com"
                     error={!!errors.email}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => passwordRef.current?.focus()}
                   />
                 )}
               />
-              {errors.email ? (
-                <Text variant="caption" className="text-destructive">
-                  {errors.email.message}
-                </Text>
-              ) : null}
             </View>
 
             <View className="gap-2">
-              <Label>Mot de passe</Label>
+              <Label id="register-password-label">Mot de passe</Label>
               <Controller
                 control={control}
                 name="password"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
+                    ref={passwordRef}
+                    inputId="register-password"
+                    labelledBy="register-password-label"
+                    label="Mot de passe"
+                    hint="Utilise au moins 8 caractères."
+                    errorMessage={errors.password?.message}
+                    aria-required
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -227,16 +260,23 @@ export default function RegisterScreen() {
                     textContentType="newPassword"
                     placeholder="••••••••"
                     error={!!errors.password}
+                    returnKeyType="done"
+                    onSubmitEditing={onSubmit}
                   />
                 )}
               />
-              {errors.password ? (
-                <Text variant="caption" className="text-destructive">
-                  {errors.password.message}
-                </Text>
-              ) : null}
             </View>
           </View>
+
+          {submitError ? (
+            <Text
+              className="text-sm text-destructive"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+            >
+              {submitError}
+            </Text>
+          ) : null}
 
           <Button
             onPress={onSubmit}

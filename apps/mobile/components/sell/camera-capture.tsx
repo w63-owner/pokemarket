@@ -7,6 +7,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { Image } from "expo-image";
 import { CameraView, useCameraPermissions, type CameraType } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
 import { MotiView, AnimatePresence } from "moti";
@@ -44,6 +45,7 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
   });
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<CapturedImage | null>(null);
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -141,7 +143,7 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
 
       if (!manipulated.base64) throw new Error("Échec de la compression");
 
-      onCapture({
+      setPreview({
         uri: manipulated.uri,
         base64: manipulated.base64,
         width: manipulated.width,
@@ -153,12 +155,24 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
     } finally {
       setIsCapturing(false);
     }
-  }, [isCapturing, onCapture, size.height, size.width]);
+  }, [isCapturing, size.height, size.width]);
+
+  const handleClose = useCallback(() => {
+    setPreview(null);
+    setError(null);
+    onClose();
+  }, [onClose]);
+
+  const handleUsePhoto = useCallback(() => {
+    if (!preview) return;
+    onCapture(preview);
+    setPreview(null);
+  }, [onCapture, preview]);
 
   if (!permission) {
     // Permissions not loaded yet
     return (
-      <Modal visible={open} animationType="fade" onRequestClose={onClose}>
+      <Modal visible={open} animationType="fade" onRequestClose={handleClose}>
         <View className="flex-1 items-center justify-center bg-black">
           <ActivityIndicator color="#fff" />
         </View>
@@ -168,7 +182,7 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
 
   if (!permission.granted) {
     return (
-      <Modal visible={open} animationType="fade" onRequestClose={onClose}>
+      <Modal visible={open} animationType="fade" onRequestClose={handleClose}>
         <View className="flex-1 items-center justify-center gap-4 bg-black px-8">
           <Text className="text-center text-white" variant="h3">
             Accès caméra requis
@@ -180,7 +194,12 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
           <Button onPress={() => requestPermission()} className="w-full">
             Autoriser la caméra
           </Button>
-          <Pressable onPress={onClose} hitSlop={8}>
+          <Pressable
+            onPress={handleClose}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Fermer la caméra"
+          >
             <Text className="text-white/60">Fermer</Text>
           </Pressable>
         </View>
@@ -192,32 +211,46 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
     <Modal
       visible={open}
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       statusBarTranslucent
     >
       <View className="flex-1 bg-black" onLayout={handleLayout}>
-        <CameraView
-          ref={cameraRef}
-          style={{ flex: 1 }}
-          facing={facing}
-          autofocus="on"
-        />
-
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: CAPTURE_CONTROLS_HEIGHT,
-          }}
-        >
-          <CameraOverlay
-            containerWidth={size.width}
-            containerHeight={Math.max(0, size.height - CAPTURE_CONTROLS_HEIGHT)}
+        {preview ? (
+          <Image
+            source={{ uri: preview.uri }}
+            style={{ flex: 1 }}
+            contentFit="contain"
+            accessibilityLabel="Aperçu de la photo de la carte"
           />
-        </View>
+        ) : (
+          <CameraView
+            ref={cameraRef}
+            style={{ flex: 1 }}
+            facing={facing}
+            autofocus="on"
+          />
+        )}
+
+        {!preview ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: CAPTURE_CONTROLS_HEIGHT,
+            }}
+          >
+            <CameraOverlay
+              containerWidth={size.width}
+              containerHeight={Math.max(
+                0,
+                size.height - CAPTURE_CONTROLS_HEIGHT,
+              )}
+            />
+          </View>
+        ) : null}
 
         <AnimatePresence>
           {error ? (
@@ -253,39 +286,74 @@ export function CameraCapture({ open, onClose, onCapture }: Props) {
           }}
           className="flex-row items-center justify-between px-8"
         >
-          <Pressable
-            onPress={onClose}
-            hitSlop={8}
-            className="h-12 w-12 items-center justify-center rounded-full bg-white/15"
-          >
-            <X size={20} color="#fff" />
-          </Pressable>
+          {preview ? (
+            <>
+              <Pressable
+                onPress={() => setPreview(null)}
+                className="min-h-12 min-w-28 items-center justify-center rounded-full border border-white/40 px-4"
+                accessibilityRole="button"
+                accessibilityLabel="Reprendre la photo"
+              >
+                <Text className="font-semibold text-white">Reprendre</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleUsePhoto}
+                className="min-h-12 min-w-28 items-center justify-center rounded-full bg-white px-4"
+                accessibilityRole="button"
+                accessibilityLabel="Utiliser cette photo"
+              >
+                <Text className="font-semibold text-black">Utiliser</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable
+                onPress={handleClose}
+                hitSlop={12}
+                className="h-12 w-12 items-center justify-center rounded-full bg-white/15"
+                accessibilityRole="button"
+                accessibilityLabel="Fermer la caméra"
+              >
+                <X size={20} color="#fff" />
+              </Pressable>
 
-          <Pressable
-            onPress={handleCapture}
-            disabled={isCapturing}
-            hitSlop={8}
-            className="h-[72px] w-[72px] items-center justify-center rounded-full border-[3px] border-white"
-            style={{
-              backgroundColor: isCapturing
-                ? "rgba(255,255,255,0.4)"
-                : "rgba(255,255,255,0.9)",
-            }}
-          >
-            {isCapturing ? (
-              <ActivityIndicator color="#000" />
-            ) : (
-              <Aperture size={32} color="rgba(0,0,0,0.7)" />
-            )}
-          </Pressable>
+              <Pressable
+                onPress={handleCapture}
+                disabled={isCapturing}
+                hitSlop={12}
+                className="h-[72px] w-[72px] items-center justify-center rounded-full border-[3px] border-white"
+                style={{
+                  backgroundColor: isCapturing
+                    ? "rgba(255,255,255,0.4)"
+                    : "rgba(255,255,255,0.9)",
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isCapturing ? "Capture en cours" : "Prendre la photo"
+                }
+                accessibilityState={{
+                  disabled: isCapturing,
+                  busy: isCapturing,
+                }}
+              >
+                {isCapturing ? (
+                  <ActivityIndicator color="#000" />
+                ) : (
+                  <Aperture size={32} color="rgba(0,0,0,0.7)" />
+                )}
+              </Pressable>
 
-          <Pressable
-            onPress={handleFlip}
-            hitSlop={8}
-            className="h-12 w-12 items-center justify-center rounded-full bg-white/15"
-          >
-            <SwitchCamera size={20} color="#fff" />
-          </Pressable>
+              <Pressable
+                onPress={handleFlip}
+                hitSlop={12}
+                className="h-12 w-12 items-center justify-center rounded-full bg-white/15"
+                accessibilityRole="button"
+                accessibilityLabel="Changer de caméra"
+              >
+                <SwitchCamera size={20} color="#fff" />
+              </Pressable>
+            </>
+          )}
         </View>
       </View>
     </Modal>

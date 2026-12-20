@@ -15,11 +15,19 @@ config.resolver.unstable_enablePackageExports = true;
 // touch DOM globals (document, window, matchMedia, ResizeObserver). Replace it
 // with a minimal React-Native-safe stub that exports the subset moti uses.
 const FRAMER_MOTION_STUB = path.resolve(__dirname, "stubs/framer-motion.js");
+const ZUSTAND_MIDDLEWARE_CJS = require.resolve("zustand/middleware");
 
 const originalResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === "framer-motion") {
     return { filePath: FRAMER_MOTION_STUB, type: "sourceFile" };
+  }
+  // Zustand's ESM middleware build contains `import.meta.env`. Metro emits
+  // the web bundle as a classic script, where that syntax is invalid. The CJS
+  // build is behaviorally identical and avoids leaking `import.meta` into the
+  // generated bundle.
+  if (platform === "web" && moduleName === "zustand/middleware") {
+    return { filePath: ZUSTAND_MIDDLEWARE_CJS, type: "sourceFile" };
   }
   if (originalResolveRequest) {
     return originalResolveRequest(context, moduleName, platform);

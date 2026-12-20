@@ -1,5 +1,10 @@
 import { memo, useEffect } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  View,
+  type AccessibilityActionEvent,
+} from "react-native";
 import { Image } from "expo-image";
 import { MotiView } from "moti";
 import Animated, { LinearTransition } from "react-native-reanimated";
@@ -153,6 +158,45 @@ function MessageBubbleComponent({
   };
 
   const isInteractive = isFailed || (isImage && !!message.content);
+  const senderLabel = isOwn ? "Vous" : otherUsername;
+  const deliveryLabel = isOwn
+    ? isFailed
+      ? "Échec de l’envoi"
+      : isPending
+        ? "Envoi en cours"
+        : message.read_at
+          ? "Lu"
+          : "Envoyé"
+    : null;
+  const messageLabel = [
+    senderLabel,
+    isImage ? "Image" : message.content,
+    formatTime(message.created_at ?? new Date().toISOString()),
+    deliveryLabel,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const accessibilityActions = [
+    ...(isInteractive
+      ? [
+          {
+            name: "activate",
+            label: isFailed ? "Réessayer l’envoi" : "Ouvrir l’image",
+          },
+        ]
+      : []),
+    ...(onLongPress
+      ? [{ name: "showActions", label: "Afficher les actions du message" }]
+      : []),
+  ];
+
+  const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "activate") {
+      handlePress();
+    } else if (event.nativeEvent.actionName === "showActions") {
+      onLongPress?.(message);
+    }
+  };
 
   return (
     // Reanimated layout transition lets bubbles re-flow smoothly when a
@@ -187,8 +231,20 @@ function MessageBubbleComponent({
           onPress={isInteractive ? handlePress : undefined}
           onLongPress={onLongPress ? () => onLongPress(message) : undefined}
           delayLongPress={250}
+          accessibilityRole={
+            isInteractive || onLongPress ? "button" : undefined
+          }
+          accessibilityLabel={messageLabel}
+          accessibilityHint={
+            onLongPress
+              ? "Utilisez les actions d’accessibilité pour répondre ou signaler"
+              : undefined
+          }
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={handleAccessibilityAction}
+          accessibilityState={{ busy: !!isPending }}
           className={cn(
-            "rounded-2xl",
+            "min-h-12 rounded-2xl",
             isImage ? "p-1.5" : "px-3.5 py-2",
             isOwn ? "bg-primary" : "bg-muted",
             tail,

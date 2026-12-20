@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import Constants from "expo-constants";
 
-import { registerPushToken } from "@/lib/notifications";
+import { registerPushToken } from "@/lib/notifications/platform";
 import { useAuth } from "./use-auth";
 
 /**

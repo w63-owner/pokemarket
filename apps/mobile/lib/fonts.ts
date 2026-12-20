@@ -7,6 +7,7 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
+import { Platform } from "react-native";
 
 /**
  * Critical font subset loaded at boot (before the splash screen hides).
@@ -33,5 +34,11 @@ export const CRITICAL_FONTS = {
  * bundle. Blocks the splash screen until resolved.
  */
 export function useAppFonts(): [boolean, Error | null] {
-  return useExpoFonts(CRITICAL_FONTS);
+  const [loaded, error] = useExpoFonts(CRITICAL_FONTS);
+
+  // Expo's font loader can remain pending indefinitely in a browser preview
+  // (notably after a cold Metro cache rebuild), which leaves RootLayout
+  // returning null forever. Web can safely paint with the configured CSS
+  // fallback while the font assets continue loading in the background.
+  return Platform.OS === "web" ? [true, error] : [loaded, error];
 }
