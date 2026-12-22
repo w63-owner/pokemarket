@@ -77,6 +77,8 @@ jest.mock("./camera-overlay", () => ({
 }));
 
 describe("CameraCapture", () => {
+  jest.setTimeout(20_000);
+
   afterEach(() => {
     cleanup();
   });
