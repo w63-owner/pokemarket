@@ -92,7 +92,9 @@ describe("useRealtime registry", () => {
       configurable: true,
       value: "visible",
     });
-    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
 
     expect(mocks.connect).toHaveBeenCalledOnce();
     expect(mocks.channels).toHaveLength(2);

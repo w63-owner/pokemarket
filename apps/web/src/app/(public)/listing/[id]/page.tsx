@@ -19,6 +19,7 @@ import { ReportDialog } from "@/components/listing/report-dialog";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { ListingShareButton } from "@/components/listing/listing-share-button";
 import { CheckoutReassurance } from "@/components/listing/checkout-reassurance";
+import { ListingCollectionCta } from "@/components/listing/listing-collection-cta";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -319,15 +320,32 @@ export default async function ListingPage({ params }: Props) {
         )}
 
         {listing.card_ref_id && (
-          <PriceHistoryChart
-            cardKey={listing.card_ref_id}
-            variant={
-              listing.card_variant === "holo" ||
-              listing.card_variant === "normal"
-                ? listing.card_variant
-                : "normal"
-            }
-          />
+          <>
+            <PriceHistoryChart
+              cardKey={listing.card_ref_id}
+              variant={
+                listing.card_variant === "holo" ||
+                listing.card_variant === "normal"
+                  ? listing.card_variant
+                  : "normal"
+              }
+            />
+            {user && (
+              <ListingCollectionCta
+                cardKey={listing.card_ref_id}
+                variant={
+                  listing.card_variant === "holo" ||
+                  listing.card_variant === "normal"
+                    ? listing.card_variant
+                    : "normal"
+                }
+                condition={listing.condition}
+                isGraded={Boolean(listing.is_graded)}
+                gradingCompany={listing.grading_company}
+                gradeNote={listing.grade_note}
+              />
+            )}
+          </>
         )}
 
         {!isOwner && (

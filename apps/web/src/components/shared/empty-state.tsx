@@ -21,7 +21,34 @@ interface EmptyStateProps {
     href?: string;
     onClick?: () => void;
   };
+  secondaryAction?: {
+    label: string;
+    href?: string;
+    onClick?: () => void;
+  };
   className?: string;
+}
+
+function EmptyStateAction({
+  action,
+  variant,
+}: {
+  action: NonNullable<EmptyStateProps["action"]>;
+  variant: "outline" | "default";
+}) {
+  if (action.href) {
+    return (
+      <Button render={<a href={action.href} />} variant={variant}>
+        {action.label}
+      </Button>
+    );
+  }
+
+  return (
+    <Button variant={variant} onClick={action.onClick}>
+      {action.label}
+    </Button>
+  );
 }
 
 export function EmptyState({
@@ -29,6 +56,7 @@ export function EmptyState({
   title,
   description,
   action,
+  secondaryAction,
   className,
 }: EmptyStateProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -63,16 +91,14 @@ export function EmptyState({
           <p className="text-muted-foreground text-sm">{description}</p>
         )}
       </m.div>
-      {action && (
-        <m.div variants={safeVariants(fadeInUp, prefersReducedMotion)}>
-          {action.href ? (
-            <Button render={<a href={action.href} />} variant="outline">
-              {action.label}
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={action.onClick}>
-              {action.label}
-            </Button>
+      {(action || secondaryAction) && (
+        <m.div
+          variants={safeVariants(fadeInUp, prefersReducedMotion)}
+          className="flex flex-wrap items-center justify-center gap-2"
+        >
+          {action && <EmptyStateAction action={action} variant="outline" />}
+          {secondaryAction && (
+            <EmptyStateAction action={secondaryAction} variant="default" />
           )}
         </m.div>
       )}

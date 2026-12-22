@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { confirmReceptionSchema } from "@deckdealr/shared";
 
 import { getRequestUserClient } from "@/lib/auth/api";
+import { autoAddPurchaseToCollection } from "@/lib/collection/purchase";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -167,6 +168,8 @@ export async function POST(request: Request) {
     revalidatePath("/wallet");
     revalidatePath("/orders");
     revalidatePath(`/orders/${transactionId}`);
+
+    await autoAddPurchaseToCollection(transactionId);
 
     return NextResponse.json({ success: true });
   } catch (err) {

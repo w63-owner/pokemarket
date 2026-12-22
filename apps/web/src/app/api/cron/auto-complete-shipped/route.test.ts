@@ -11,6 +11,10 @@ vi.mock("@/lib/push/send", () => ({
   sendPushNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("@/lib/collection/purchase", () => ({
+  autoAddPurchaseToCollection: vi.fn(async () => ({ added: false })),
+}));
+
 vi.mock("@/lib/notifications/outbox", () => ({
   enqueueNotification: vi.fn().mockResolvedValue(undefined),
 }));

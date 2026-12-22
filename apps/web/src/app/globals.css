@@ -45,6 +45,8 @@
   --color-brand-secondary: var(--brand-secondary);
   --color-brand-accent: var(--brand-accent);
   --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-destructive-text: var(--destructive-text);
   --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -79,6 +81,8 @@
   --brand-secondary: #1d3557;
   --brand-accent: #f4a261;
   --success: #10b981;
+  --success-text: #047857;
+  --destructive-text: #b91c1c;
   --warning: #f59e0b;
   --chart-1: #e63946;
   --chart-2: #1d3557;
@@ -120,6 +124,8 @@
   --brand-secondary: #a8c4e0;
   --brand-accent: #f4a261;
   --success: #10b981;
+  --success-text: #34d399;
+  --destructive-text: #f87171;
   --warning: #f59e0b;
   --chart-1: #ff4d5a;
   --chart-2: #a8c4e0;

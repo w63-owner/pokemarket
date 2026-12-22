@@ -121,6 +121,7 @@ export type CreateListingInput = {
   card_language?: string | null;
   card_rarity?: string | null;
   card_illustrator?: string | null;
+  collection_item_id?: string | null;
 };
 
 export type PaginatedListings = {

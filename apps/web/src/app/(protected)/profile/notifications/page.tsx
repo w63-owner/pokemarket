@@ -166,7 +166,7 @@ export default function NotificationsPage() {
 
       const { error } = await supabase.from("push_subscriptions").insert({
         user_id: user.id,
-        subscription: subJson as unknown as Json,
+        subscription: subJson as unknown as NonNullable<Json>,
       });
 
       if (error) throw error;

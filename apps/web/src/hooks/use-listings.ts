@@ -27,6 +27,7 @@ export function useCreateListing() {
     onSuccess: (_data: Listing) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.listings.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.listings.mine() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.collection.all });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Erreur lors de la création de l'annonce");

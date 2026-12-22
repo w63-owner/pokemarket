@@ -66,6 +66,7 @@ const sellFormSchema = z
     card_language: z.string().optional(),
     card_rarity: z.string().optional(),
     card_illustrator: z.string().optional(),
+    card_variant: z.enum(["normal", "holo"]).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.is_graded) {
@@ -113,6 +114,11 @@ const GRADING_OPTIONS: SelectOption[] = GRADING_COMPANIES.map((c) => ({
   value: c,
   label: c,
 }));
+
+const VARIANT_OPTIONS: SelectOption[] = [
+  { value: "normal", label: "Normale" },
+  { value: "holo", label: "Holographique" },
+];
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -217,6 +223,8 @@ export function SellForm({
       card_rarity: undefined,
       card_illustrator: undefined,
       ...defaultValues,
+      card_variant:
+        defaultValues?.card_variant ?? (cardKey ? "normal" : undefined),
     },
   });
   const titleRef = useRef<TextInput>(null);
@@ -397,6 +405,29 @@ export function SellForm({
           />
         </View>
       </View>
+
+      {cardKey ? (
+        <View className="gap-1.5">
+          <Label id="sell-variant-label">Variante</Label>
+          <Controller
+            control={control}
+            name="card_variant"
+            render={({ field: { value, onChange } }) => (
+              <Select
+                selectId="sell-variant"
+                labelledBy="sell-variant-label"
+                accessibilityLabel="Variante de la carte"
+                value={value ?? null}
+                onValueChange={onChange}
+                options={VARIANT_OPTIONS}
+                placeholder="Choisir la variante"
+                title="Variante"
+              />
+            )}
+          />
+          <FieldError message={errors.card_variant?.message} />
+        </View>
+      ) : null}
 
       <View className="gap-1.5">
         <Label id="sell-rarity-label">Rareté</Label>

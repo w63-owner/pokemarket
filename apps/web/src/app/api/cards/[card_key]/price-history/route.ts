@@ -4,7 +4,9 @@ import * as Sentry from "@sentry/nextjs";
 import {
   calcPriceSeller,
   cardKeySchema,
+  CONDITION_VALUE_MULTIPLIERS,
   parseTcgdexCardmarketPricing,
+  type CardCondition,
   type CardmarketVariant,
   type PriceHistoryPeriod,
   type PriceHistoryPoint,
@@ -12,17 +14,6 @@ import {
 } from "@deckdealr/shared";
 import { createClient } from "@/lib/supabase/server";
 
-const CONDITION_MULTIPLIER: Record<string, number> = {
-  MINT: 1.5,
-  NEAR_MINT: 1.2,
-  EXCELLENT: 1.0,
-  GOOD: 0.8,
-  LIGHT_PLAYED: 0.7,
-  PLAYED: 0.5,
-  POOR: 0.3,
-};
-
-const GRADED_MULTIPLIER = 2.5;
 const CACHE_CONTROL = "public, s-maxage=3600, stale-while-revalidate=86400";
 const SOURCE = "CARDMARKET_TCGDEX";
 const PERIOD_DAYS: Record<Exclude<PriceHistoryPeriod, "all">, number> = {
@@ -128,7 +119,7 @@ export async function GET(
     }
 
     const { searchParams } = request.nextUrl;
-    const condition = searchParams.get("condition") ?? "EXCELLENT";
+    const condition = searchParams.get("condition") ?? "NEAR_MINT";
     const languageCanonical = (
       searchParams.get("language") ?? "FR"
     ).toUpperCase();
@@ -174,16 +165,13 @@ export async function GET(
       cardResult.data?.pricing,
     );
     const marketBasePrice = marketPricing?.[variant].current ?? null;
-    const conditionMul = CONDITION_MULTIPLIER[condition] ?? 1;
+    const conditionMul =
+      CONDITION_VALUE_MULTIPLIERS[condition as CardCondition] ?? 1;
     const targetPrice =
       marketBasePrice == null
         ? null
-        : Math.round(
-            marketBasePrice *
-              conditionMul *
-              (isGraded ? GRADED_MULTIPLIER : 1) *
-              100,
-          ) / 100;
+        : Math.round(marketBasePrice * (isGraded ? 1 : conditionMul) * 100) /
+          100;
     const comparablePrices = (listingsResult.data ?? [])
       .map((listing) => Number(listing.display_price))
       .filter((price) => Number.isFinite(price) && price > 0);

@@ -15,7 +15,7 @@ export function ProfileCompletionGuard() {
     if (profile.id !== user.id) return;
 
     const isCompletionScreen =
-      segments[0] === "(auth)" && segments[1] === "complete-profile";
+      segments[0] === "(auth)" && segments.at(1) === "complete-profile";
     const needsCompletion = isGeneratedProfileUsername(
       profile.username,
       user.id,

@@ -21,11 +21,14 @@ import {
   ShieldCheck,
   Info,
   BarChart3,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { CollectionSummaryCard } from "@/components/listing/collection-summary-card";
 
 const menuItems = [
+  { href: "/profile/collection", label: "Ma collection", icon: Layers },
   { href: "/profile/profile", label: "Mon profil", icon: User },
   { href: "/profile/listings", label: "Mes annonces", icon: Tag },
   { href: "/profile/transactions", label: "Mes transactions", icon: Receipt },
@@ -58,6 +61,10 @@ export default function ProfileHubPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <h1 className="font-heading text-2xl font-bold">Mon compte</h1>
+
+      <div className="mt-6">
+        <CollectionSummaryCard />
+      </div>
 
       <div className="mt-6 space-y-1">
         {menuItems.map((item) => (

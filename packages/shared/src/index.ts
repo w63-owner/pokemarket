@@ -13,4 +13,7 @@ export * from "./lib/reputation";
 export * from "./lib/feed-filters";
 export * from "./lib/messaging";
 export * from "./lib/cardmarket";
+export * from "./lib/collection";
+export * from "./validations/collection";
+export * from "./api-contracts/collection";
 export * from "./content/legal";

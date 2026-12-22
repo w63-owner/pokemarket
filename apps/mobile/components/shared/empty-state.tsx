@@ -12,6 +12,10 @@ type EmptyStateProps = {
     label: string;
     onPress: () => void;
   };
+  secondaryAction?: {
+    label: string;
+    onPress: () => void;
+  };
   className?: string;
 };
 
@@ -20,6 +24,7 @@ export function EmptyState({
   title,
   description,
   action,
+  secondaryAction,
   className,
 }: EmptyStateProps) {
   const reduceMotion = useReducedMotionSafe();
@@ -48,6 +53,15 @@ export function EmptyState({
       {action ? (
         <Button variant="outline" onPress={action.onPress} className="mt-2">
           {action.label}
+        </Button>
+      ) : null}
+      {secondaryAction ? (
+        <Button
+          variant="ghost"
+          onPress={secondaryAction.onPress}
+          className={action ? undefined : "mt-2"}
+        >
+          {secondaryAction.label}
         </Button>
       ) : null}
     </MotiView>
