@@ -62,13 +62,13 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_STAGING_DB_PASSWORD }}
-        run: supabase db diff --linked || true
+        run: supabase db diff --from=remote || true
 
       - name: Verify migration history
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_STAGING_DB_PASSWORD }}
-        run: supabase migration list --linked
+        run: supabase migration list --remote
 
       - name: Push migrations
         env:
@@ -76,4 +76,4 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_STAGING_DB_PASSWORD }}
         # Historical versions are reconciled in the ledger; a normal push must
         # remain sufficient. `--include-all` would hide future drift.
-        run: supabase db push
+        run: supabase db push --yes --remote

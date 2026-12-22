@@ -20,10 +20,32 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function isDigits(value: string): boolean {
+  if (value.length === 0) return false;
+  for (const char of value) {
+    if (char < "0" || char > "9") return false;
+  }
+  return true;
+}
+
 function parseSearchQuery(query: string): { name: string; localId?: string } {
-  const match = query.match(/^(.*?)\s+(\d+)(?:\s*\/\s*\d+)?\s*$/);
-  if (match?.[1] && match[1].trim().length >= 2) {
-    return { name: match[1].trim(), localId: match[2] };
+  const trimmed = query.trim();
+  let body = trimmed;
+  const slashIndex = trimmed.lastIndexOf("/");
+  if (slashIndex > 0) {
+    const total = trimmed.slice(slashIndex + 1).trim();
+    if (isDigits(total)) {
+      body = trimmed.slice(0, slashIndex).trim();
+    }
+  }
+
+  const lastSpace = body.lastIndexOf(" ");
+  if (lastSpace <= 0) return { name: query };
+
+  const localId = body.slice(lastSpace + 1).trim();
+  const name = body.slice(0, lastSpace).trim();
+  if (isDigits(localId) && name.length >= 2) {
+    return { name, localId };
   }
   return { name: query };
 }
