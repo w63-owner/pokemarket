@@ -10,6 +10,23 @@ const config = getDefaultConfig(__dirname);
 
 config.resolver.unstable_enablePackageExports = true;
 
+// Expo Router's require.context includes every file under app/. Keep Jest
+// suites out of production bundles so Metro never tries to resolve Node
+// test-only modules such as `console` from @testing-library/react-native.
+const TEST_FILE_BLOCKLIST = [
+  /.*\.test\.[cm]?[jt]sx?$/,
+  /.*\.spec\.[cm]?[jt]sx?$/,
+];
+const existingBlockList = config.resolver.blockList;
+config.resolver.blockList = [
+  ...(Array.isArray(existingBlockList)
+    ? existingBlockList
+    : existingBlockList
+      ? [existingBlockList]
+      : []),
+  ...TEST_FILE_BLOCKLIST,
+];
+
 // framer-motion is a browser-only library pulled in by moti 0.30.x at module-
 // load time. On Hermes its static initializers crash immediately because they
 // touch DOM globals (document, window, matchMedia, ResizeObserver). Replace it
