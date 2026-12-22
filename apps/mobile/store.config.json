@@ -1,7 +1,7 @@
 {
   "configVersion": 0,
   "apple": {
-    "version": "0.1.2",
+    "version": "0.1.4",
     "copyright": "© 2026 Nerio Invest SAS",
     "categories": ["SHOPPING", "LIFESTYLE"],
     "info": {
@@ -23,7 +23,7 @@
           "échange",
           "vinted"
         ],
-        "releaseNotes": "• Consultez la cote Cardmarket actuelle de vos cartes.\n• Recherchez une carte par nom, extension ou numéro.\n• Retrouvez son historique de prix et les ventes comparables sur TheDeckDealr.\n• Identité TheDeckDealr harmonisée sur les écrans d’accueil.",
+        "releaseNotes": "• Ma collection : suivez vos cartes, leur valeur estimée et leur historique réel.\n• Ajoutez une carte depuis la cote, une annonce ou un achat confirmé.\n• Mettez un exemplaire en vente depuis votre collection, en quelques tapotements.\n• Masquez les montants et retrouvez le résumé de collection dans Profil.",
         "promoText": "Scannez vos cartes TCG avec l'IA, vendez en 30 secondes et payez en un toucher avec Apple Pay. Frais 4 % seulement, paiement sécurisé à transfert différé.",
         "marketingUrl": "https://thedeckdealr.com",
         "supportUrl": "https://thedeckdealr.com/support",
@@ -47,7 +47,7 @@
           "booster",
           "vinted"
         ],
-        "releaseNotes": "• Check the latest Cardmarket value of your cards.\n• Search for cards by name, expansion, or number.\n• View price history and comparable sales on TheDeckDealr.\n• Updated TheDeckDealr branding across launch screens.",
+        "releaseNotes": "• My collection: track the cards you own, their estimated value, and real history.\n• Add a card from price checking, a listing, or a confirmed purchase.\n• List a copy for sale from your collection in a few taps.\n• Hide amounts and find your collection summary in Profile.",
         "promoText": "Scan your trading cards with AI, list in 30 seconds and pay with one tap using Apple Pay. Only 4% fees, secure delayed seller transfers.",
         "marketingUrl": "https://thedeckdealr.com",
         "supportUrl": "https://thedeckdealr.com/support",
