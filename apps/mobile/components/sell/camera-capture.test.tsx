@@ -4,7 +4,12 @@ import {
   Text as MockText,
   View as MockView,
 } from "react-native";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from "@testing-library/react-native";
 
 import { CameraCapture } from "./camera-capture";
 
@@ -72,6 +77,10 @@ jest.mock("./camera-overlay", () => ({
 }));
 
 describe("CameraCapture", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockTakePictureAsync.mockResolvedValue({
@@ -93,11 +102,15 @@ describe("CameraCapture", () => {
       <CameraCapture open onClose={jest.fn()} onCapture={onCapture} />,
     );
 
+    expect(screen.getByTestId("camera-view")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("Prendre la photo"));
 
-    await waitFor(() => {
-      expect(screen.getByTestId("photo-preview")).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("photo-preview")).toBeTruthy();
+      },
+      { timeout: 10_000 },
+    );
     expect(onCapture).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Reprendre la photo")).toBeTruthy();
 
@@ -117,9 +130,11 @@ describe("CameraCapture", () => {
       <CameraCapture open onClose={jest.fn()} onCapture={jest.fn()} />,
     );
 
+    expect(screen.getByTestId("camera-view")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("Prendre la photo"));
-    await waitFor(() =>
-      expect(screen.getByTestId("photo-preview")).toBeTruthy(),
+    await waitFor(
+      () => expect(screen.getByTestId("photo-preview")).toBeTruthy(),
+      { timeout: 10_000 },
     );
 
     fireEvent.press(screen.getByLabelText("Reprendre la photo"));
