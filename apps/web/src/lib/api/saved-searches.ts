@@ -38,7 +38,7 @@ export async function createSavedSearch(
     .insert({
       user_id: user.id,
       name,
-      search_params: searchParams as unknown as Json,
+      search_params: searchParams as unknown as NonNullable<Json>,
     })
     .select()
     .single();

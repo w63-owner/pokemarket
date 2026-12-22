@@ -62,6 +62,28 @@ export async function createListingAction(
     return { success: false, error: error.message };
   }
 
+  if (d.collection_item_id) {
+    const { error: attachError } = await supabase.rpc(
+      "collection_attach_listing",
+      {
+        p_item_id: d.collection_item_id,
+        p_listing_id: data.id,
+      },
+    );
+    if (attachError) {
+      await supabase
+        .from("listings")
+        .delete()
+        .eq("id", data.id)
+        .eq("seller_id", user.id);
+      return {
+        success: false,
+        error: "L'annonce n'a pas pu être liée à votre collection. Réessayez.",
+      };
+    }
+    revalidatePath("/profile/collection");
+  }
+
   revalidatePath("/");
   revalidatePath("/search");
 

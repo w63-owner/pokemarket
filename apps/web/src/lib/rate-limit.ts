@@ -50,6 +50,10 @@ export const payoutRateLimit = createRateLimiter("payout", 1, true);
 // without the distributed limiter outside local development/test.
 export const adminActionRateLimit = createRateLimiter("admin-action", 20, true);
 export const defaultRateLimit = createRateLimiter("default", 10);
+export const collectionMutationRateLimit = createRateLimiter(
+  "collection-mutation",
+  60,
+);
 
 export async function applyRateLimit(
   limiter: RateLimiter,

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { autoAddPurchaseToCollection } from "@/lib/collection/purchase";
 
 export type TransactionActionResult =
   | { success: true }
@@ -160,6 +161,8 @@ export async function confirmReceptionAction(
   // Order history lists and detail pages reflect the new COMPLETED status.
   revalidatePath("/orders");
   revalidatePath(`/orders/${transactionId}`);
+
+  await autoAddPurchaseToCollection(transactionId);
 
   return { success: true };
 }

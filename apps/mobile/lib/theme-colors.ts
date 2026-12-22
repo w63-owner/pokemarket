@@ -31,6 +31,7 @@ const PALETTE: Record<EffectiveTheme, Record<string, string>> = {
     accentForeground: "#1a1a2e",
     destructive: "#ef4444",
     destructiveForeground: "#ffffff",
+    destructiveText: "#dc2626",
     border: "#e5e7eb",
     input: "#e5e7eb",
     ring: "#e63946",
@@ -40,6 +41,7 @@ const PALETTE: Record<EffectiveTheme, Record<string, string>> = {
     brandAccent: "#f4a261",
     success: "#10b981",
     successForeground: "#ffffff",
+    successText: "#047857",
     warning: "#f59e0b",
     warningForeground: "#1a1a2e",
     chart1: "#e63946",
@@ -73,6 +75,7 @@ const PALETTE: Record<EffectiveTheme, Record<string, string>> = {
     accentForeground: "#f1f3f5",
     destructive: "#ef4444",
     destructiveForeground: "#ffffff",
+    destructiveText: "#ef4444",
     // Pre-composited from rgba(255,255,255,0.10) over #0f0f1a — see
     // global.css for the alpha-channel justification.
     border: "#272732",
@@ -84,6 +87,7 @@ const PALETTE: Record<EffectiveTheme, Record<string, string>> = {
     brandAccent: "#f4a261",
     success: "#10b981",
     successForeground: "#ffffff",
+    successText: "#10b981",
     warning: "#f59e0b",
     warningForeground: "#1a1a2e",
     chart1: "#ff4d5a",

@@ -9,6 +9,7 @@ import {
   type ListingWithSeller,
 } from "@deckdealr/shared";
 import { getCurrentUserId, requireUserId } from "@/lib/auth/current-user";
+import { api } from "@/lib/api/client";
 import {
   uploadImageFromUri,
   contentTypeToExt,
@@ -165,12 +166,14 @@ export type CreateListingInput = {
   cover_image_url: string;
   back_image_url: string;
   card_ref_id?: string | null;
+  card_variant?: "normal" | "holo" | null;
   card_series?: string | null;
   card_block?: string | null;
   card_number?: string | null;
   card_language?: string | null;
   card_rarity?: string | null;
   card_illustrator?: string | null;
+  collection_item_id?: string | null;
 };
 
 export async function createListing(
@@ -201,6 +204,7 @@ export async function createListing(
       cover_image_url: d.cover_image_url,
       back_image_url: d.back_image_url,
       card_ref_id: d.card_ref_id ?? null,
+      card_variant: d.card_variant ?? null,
       card_series: d.card_series ?? null,
       card_block: d.card_block ?? null,
       card_number: d.card_number ?? null,
@@ -213,7 +217,30 @@ export async function createListing(
     .single();
 
   if (error) throw new Error(error.message);
-  return data as Listing;
+
+  const listing = data as Listing;
+  const collectionItemId = d.collection_item_id;
+  if (collectionItemId) {
+    try {
+      await api.post(
+        `/api/collection/items/${encodeURIComponent(collectionItemId)}/attach-listing`,
+        { listing_id: listing.id },
+      );
+    } catch (attachError) {
+      await supabase
+        .from("listings")
+        .delete()
+        .eq("id", listing.id)
+        .eq("seller_id", userId);
+      throw attachError instanceof Error
+        ? attachError
+        : new Error(
+            "L'annonce n'a pas pu être liée à votre collection. Réessayez.",
+          );
+    }
+  }
+
+  return listing;
 }
 
 export type UpdateListingInput = {

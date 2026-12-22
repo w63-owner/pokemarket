@@ -118,6 +118,23 @@ export const queryKeys = {
     all: ["notifications"] as const,
     preferences: () => ["notifications", "preferences"] as const,
   },
+  collection: {
+    all: ["collection"] as const,
+    list: (filters?: Record<string, string | undefined>) =>
+      ["collection", "list", filters ?? {}] as const,
+    summary: () => ["collection", "summary"] as const,
+    history: (period: "30d" | "90d" | "1y" | "all") =>
+      ["collection", "history", period] as const,
+    item: (id: string) => ["collection", "item", id] as const,
+    group: (cardKey: string, variant: "normal" | "holo") =>
+      ["collection", "group", cardKey, variant] as const,
+    ownership: (cardKey: string, variant?: "normal" | "holo") =>
+      ["collection", "ownership", cardKey, variant ?? null] as const,
+    preferences: () => ["collection", "preferences"] as const,
+    search: (query: string) => ["collection", "search", query] as const,
+    sets: () => ["collection", "sets"] as const,
+    set: (setId: string) => ["collection", "set", setId] as const,
+  },
   priceHistory: (
     cardKey: string,
     variant: "normal" | "holo",

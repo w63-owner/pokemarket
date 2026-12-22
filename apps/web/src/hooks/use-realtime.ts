@@ -124,13 +124,17 @@ function subscribe(entry: RegistryEntry, channelName: string): void {
   });
 }
 
-function rebuildChannel(
+async function rebuildChannel(
   supabase: SupabaseClient<Database>,
   channelName: string,
   entry: RegistryEntry,
-): void {
-  entry.channel = supabase.channel(channelName);
+): Promise<void> {
+  const previous = entry.channel;
   entry.subscribed = false;
+  await supabase.removeChannel(previous);
+  if (registry.get(channelName) !== entry) return;
+  if (document.visibilityState === "hidden") return;
+  entry.channel = supabase.channel(channelName);
   for (const key of entry.wired.keys()) attachListener(entry, key);
   subscribe(entry, channelName);
 }
@@ -148,7 +152,7 @@ function ensureVisibilityListener(supabase: SupabaseClient<Database>): void {
 
     supabase.realtime.connect();
     for (const [name, entry] of registry) {
-      rebuildChannel(supabase, name, entry);
+      void rebuildChannel(supabase, name, entry);
     }
   };
   document.addEventListener("visibilitychange", onVisibilityChange);

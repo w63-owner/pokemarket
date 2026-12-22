@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { CollectionDb } from "@/lib/collection/db";
+import { autoAddPurchaseToCollection } from "@/lib/collection/purchase";
 import { sendPushNotification } from "@/lib/push/send";
 
 export const runtime = "nodejs";
@@ -72,6 +74,11 @@ export async function GET(request: Request) {
           errors.push(`tx=${tx.id}: release_escrow_funds returned false`);
           continue;
         }
+
+        await autoAddPurchaseToCollection(
+          tx.id,
+          admin as unknown as CollectionDb,
+        );
 
         // `transactions` has no direct conversation FK, so resolve the
         // buyer/seller conversation for this listing via the (listing, buyer,

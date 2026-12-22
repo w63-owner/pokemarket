@@ -98,7 +98,7 @@ export async function enqueueNotification(
     {
       channel: input.channel,
       recipient_user_id: input.recipientUserId,
-      payload: input.payload as unknown as Json,
+      payload: input.payload as unknown as NonNullable<Json>,
       idempotency_key: input.idempotencyKey ?? null,
     },
     { onConflict: "idempotency_key", ignoreDuplicates: true },

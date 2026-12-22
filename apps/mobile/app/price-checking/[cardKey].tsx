@@ -24,6 +24,7 @@ import { cn } from "@/lib/cn";
 import { useThemeColor } from "@/lib/theme-colors";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { PriceHistoryChart } from "@/components/listing/price-history-chart";
+import { AddToCollectionCta } from "@/components/price-checking/add-to-collection-cta";
 import { CardSalesSummary } from "@/components/price-checking/card-sales-summary";
 import { ErrorState } from "@/components/shared";
 import { Badge, Button, Skeleton, Text } from "@/components/ui";
@@ -319,6 +320,14 @@ export default function CardQuoteDetailScreen() {
 
           <CardSalesSummary cardKey={card.card_key} variant={selectedVariant} />
 
+          <View className="mt-5">
+            <AddToCollectionCta
+              cardKey={card.card_key}
+              variant={selectedVariant}
+              returnTo={`/price-checking/${encodeURIComponent(card.card_key)}`}
+            />
+          </View>
+
           <View className="mt-5 gap-3">
             <Button
               variant="outline"
@@ -335,7 +344,15 @@ export default function CardQuoteDetailScreen() {
             </Button>
             <Button
               size="lg"
-              onPress={() => router.push("/(tabs)/sell")}
+              onPress={() =>
+                router.push({
+                  pathname: "/(tabs)/sell",
+                  params: {
+                    card_key: card.card_key,
+                    variant: selectedVariant,
+                  },
+                })
+              }
               leftIcon={<Tag size={18} color={primaryForeground} />}
             >
               Vendre cette carte

@@ -89,6 +89,9 @@ vi.mock("@/lib/auth/api", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => adminClient,
 }));
+vi.mock("@/lib/collection/purchase", () => ({
+  autoAddPurchaseToCollection: vi.fn(async () => ({ added: false })),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 

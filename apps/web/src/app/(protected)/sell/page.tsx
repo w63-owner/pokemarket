@@ -1,7 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, m } from "framer-motion";
 import {
   AlertTriangle,
@@ -14,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { CardMarketDetailResponse } from "@deckdealr/shared";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +43,13 @@ import { toCardLanguageSelectValue } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { OcrCandidate, OcrParsed, OcrResponse } from "@/types/api";
+import {
+  fetchCollectionItem,
+  isCardCondition,
+  isCardVariant,
+  isGradingCompany,
+  parseCatalogCardKey,
+} from "@/components/listing/collection-api";
 
 type SellStep = 0 | 1 | 2;
 
@@ -64,6 +79,9 @@ const INITIAL_OCR: OcrState = {
   selectedCandidate: null,
   hasRun: false,
 };
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function candidateDefaults(
   candidate: OcrCandidate | null,
@@ -95,10 +113,45 @@ function candidateDefaults(
   return {};
 }
 
-export default function SellPage() {
+function catalogDefaults(
+  card: CardMarketDetailResponse["card"],
+  extras: Partial<SellFormValues>,
+): Partial<SellFormValues> {
+  return {
+    title: card.name,
+    card_series: card.set_name ?? undefined,
+    card_block: card.series_name ?? undefined,
+    card_number:
+      card.local_id && card.set_official_count
+        ? `${card.local_id}/${card.set_official_count}`
+        : (card.local_id ?? undefined),
+    card_language: toCardLanguageSelectValue(card.language) || undefined,
+    card_rarity: card.rarity ?? undefined,
+    card_illustrator: card.illustrator ?? undefined,
+    ...extras,
+  };
+}
+
+function parseUuid(value: string | null): string | null {
+  if (!value) return null;
+  return UUID_RE.test(value) ? value : null;
+}
+
+function SellPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const createListing = useCreateListing();
   const allowNavigationRef = useRef(false);
+  const prefillStartedRef = useRef(false);
+
+  const collectionItemId = parseUuid(searchParams.get("collection_item_id"));
+  const urlCardKey = parseCatalogCardKey(searchParams.get("card_key"));
+  const urlVariant = isCardVariant(searchParams.get("variant"))
+    ? searchParams.get("variant")
+    : null;
+  const urlCondition = isCardCondition(searchParams.get("condition"))
+    ? searchParams.get("condition")
+    : null;
 
   const [step, setStep] = useState<SellStep>(0);
   const [direction, setDirection] = useState(1);
@@ -108,6 +161,13 @@ export default function SellPage() {
   const [formDraft, setFormDraft] = useState<Partial<SellFormValues>>({});
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [catalogCardKey, setCatalogCardKey] = useState<string | null>(
+    urlCardKey,
+  );
+  const [isPrefilling, setIsPrefilling] = useState(
+    Boolean(urlCardKey || collectionItemId),
+  );
+  const [skipIdentification, setSkipIdentification] = useState(false);
 
   const hasBothImages = Boolean(images.coverUrl && images.backUrl);
 
@@ -121,15 +181,90 @@ export default function SellPage() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
+  useEffect(() => {
+    if (prefillStartedRef.current) return;
+    if (!urlCardKey && !collectionItemId) {
+      return;
+    }
+
+    prefillStartedRef.current = true;
+
+    async function prefillFromCollection() {
+      try {
+        const item = collectionItemId
+          ? await fetchCollectionItem(collectionItemId).catch(() => null)
+          : null;
+        const cardKey =
+          urlCardKey ?? parseCatalogCardKey(item?.card_key ?? null);
+
+        if (!cardKey) {
+          setIsPrefilling(false);
+          return;
+        }
+
+        const response = await fetch(
+          `/api/cards/${encodeURIComponent(cardKey)}`,
+        );
+        if (!response.ok) {
+          throw new Error("Impossible de préremplir cette carte.");
+        }
+
+        const data = (await response.json()) as CardMarketDetailResponse;
+        const variant = isCardVariant(urlVariant)
+          ? urlVariant
+          : isCardVariant(item?.variant)
+            ? item.variant
+            : (data.card.available_variants[0] ?? "normal");
+        const condition = isCardCondition(urlCondition)
+          ? urlCondition
+          : isCardCondition(item?.condition)
+            ? item.condition
+            : undefined;
+        const graded = Boolean(item?.is_graded);
+
+        setCatalogCardKey(cardKey);
+        setOcr((previous) => ({
+          ...previous,
+          selectedCardKey: cardKey,
+        }));
+        setFormDraft(
+          catalogDefaults(data.card, {
+            card_variant: variant,
+            condition: graded ? undefined : condition,
+            is_graded: graded,
+            grading_company: isGradingCompany(item?.grading_company)
+              ? item.grading_company
+              : undefined,
+            grade_note: item?.grade_note ?? undefined,
+          }),
+        );
+        setIdentificationConfirmed(true);
+        setSkipIdentification(true);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Impossible de préremplir cette carte.",
+        );
+      } finally {
+        setIsPrefilling(false);
+      }
+    }
+
+    void prefillFromCollection();
+  }, [collectionItemId, urlCardKey, urlCondition, urlVariant]);
+
   const goToStep = useCallback(
     (nextStep: SellStep) => {
       if (nextStep === 1 && !hasBothImages) return;
       if (nextStep === 2 && !identificationConfirmed) return;
-      setDirection(nextStep > step ? 1 : -1);
-      setStep(nextStep);
+      const resolvedStep =
+        skipIdentification && nextStep === 1 ? (step === 0 ? 2 : 0) : nextStep;
+      setDirection(resolvedStep > step ? 1 : -1);
+      setStep(resolvedStep);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [hasBothImages, identificationConfirmed, step],
+    [hasBothImages, identificationConfirmed, skipIdentification, step],
   );
 
   const handleImagesChange = useCallback(
@@ -139,13 +274,13 @@ export default function SellPage() {
 
       setImages(next);
 
-      if (identityChanged && ocr.hasRun) {
+      if (identityChanged && ocr.hasRun && !skipIdentification) {
         setOcr(INITIAL_OCR);
         setIdentificationConfirmed(false);
         setFormDraft({});
       }
     },
-    [images.backUrl, images.coverUrl, ocr.hasRun],
+    [images.backUrl, images.coverUrl, ocr.hasRun, skipIdentification],
   );
 
   const handleOcrScan = useCallback(async () => {
@@ -264,7 +399,11 @@ export default function SellPage() {
           delivery_weight_class: "S",
           cover_image_url: images.coverUrl,
           back_image_url: images.backUrl,
-          card_ref_id: ocr.selectedCandidate?.card_key ?? null,
+          card_ref_id:
+            ocr.selectedCandidate?.card_key ??
+            ocr.selectedCardKey ??
+            catalogCardKey ??
+            null,
           card_variant: data.card_variant,
           card_series: data.card_series ?? null,
           card_block: data.card_block ?? null,
@@ -272,6 +411,7 @@ export default function SellPage() {
           card_language: data.card_language ?? null,
           card_rarity: data.card_rarity ?? null,
           card_illustrator: data.card_illustrator ?? null,
+          collection_item_id: collectionItemId,
         },
         {
           onSuccess: (listing) => {
@@ -282,7 +422,16 @@ export default function SellPage() {
         },
       );
     },
-    [createListing, goToStep, images, ocr.selectedCandidate, router],
+    [
+      catalogCardKey,
+      collectionItemId,
+      createListing,
+      goToStep,
+      images,
+      ocr.selectedCandidate,
+      ocr.selectedCardKey,
+      router,
+    ],
   );
 
   const discardDraft = useCallback(async () => {
@@ -323,6 +472,8 @@ export default function SellPage() {
     [formDraft, ocr.parsed, ocr.selectedCandidate],
   );
 
+  const detailsBackStep: SellStep = skipIdentification ? 0 : 1;
+
   return (
     <div className="bg-background fixed inset-0 z-40 flex min-h-dvh flex-col overflow-hidden">
       <header className="border-border bg-background/95 shrink-0 border-b pt-[env(safe-area-inset-top)] backdrop-blur-xl">
@@ -354,7 +505,7 @@ export default function SellPage() {
             const target = index as SellStep;
             const enabled =
               target === 0 ||
-              (target === 1 && hasBothImages) ||
+              (target === 1 && hasBothImages && !skipIdentification) ||
               (target === 2 && identificationConfirmed);
 
             return (
@@ -369,7 +520,10 @@ export default function SellPage() {
                 <span
                   className={cn(
                     "block h-1 rounded-full transition-colors",
-                    index <= step && enabled ? "bg-brand" : "bg-muted",
+                    index <= step &&
+                      (enabled || (skipIdentification && index === 1))
+                      ? "bg-brand"
+                      : "bg-muted",
                   )}
                 />
                 <span
@@ -378,7 +532,9 @@ export default function SellPage() {
                     step === target
                       ? "text-foreground"
                       : "text-muted-foreground",
-                    !enabled && "opacity-45",
+                    !enabled &&
+                      !(skipIdentification && index === 1) &&
+                      "opacity-45",
                   )}
                 >
                   {label}
@@ -407,8 +563,15 @@ export default function SellPage() {
                       Photographiez votre carte
                     </h2>
                     <p className="text-muted-foreground mt-1 text-sm">
-                      Ajoutez un recto et un verso nets, sans reflet.
+                      {skipIdentification
+                        ? "Cette carte est déjà identifiée. Ajoutez un recto et un verso nets, sans reflet."
+                        : "Ajoutez un recto et un verso nets, sans reflet."}
                     </p>
+                    {isPrefilling && (
+                      <p className="text-muted-foreground mt-2 text-xs">
+                        Préremplissage de la carte en cours…
+                      </p>
+                    )}
                   </div>
                   <ImageUploader
                     initialCoverUrl={images.coverUrl}
@@ -502,11 +665,13 @@ export default function SellPage() {
                   <div>
                     <button
                       type="button"
-                      onClick={() => goToStep(1)}
+                      onClick={() => goToStep(detailsBackStep)}
                       className="text-muted-foreground hover:text-foreground mb-4 flex items-center gap-1 text-sm transition-colors"
                     >
                       <ArrowLeft className="size-4" />
-                      Modifier l’identification
+                      {skipIdentification
+                        ? "Modifier les photos"
+                        : "Modifier l’identification"}
                     </button>
                     <h2 className="font-heading text-xl font-bold">
                       Finalisez l’annonce
@@ -517,8 +682,8 @@ export default function SellPage() {
                   </div>
 
                   <SellForm
-                    key={ocr.selectedCardKey ?? "manual"}
-                    cardKey={ocr.selectedCardKey}
+                    key={ocr.selectedCardKey ?? catalogCardKey ?? "manual"}
+                    cardKey={ocr.selectedCardKey ?? catalogCardKey}
                     defaultValues={formDefaultValues}
                     onValuesChange={setFormDraft}
                     onSubmit={handleFormSubmit}
@@ -549,11 +714,15 @@ export default function SellPage() {
               type="button"
               className="flex-1"
               disabled={
-                (step === 0 && !hasBothImages) ||
+                (step === 0 && (!hasBothImages || isPrefilling)) ||
                 (step === 1 && !identificationConfirmed) ||
                 ocr.isLoading
               }
-              onClick={() => goToStep((step + 1) as SellStep)}
+              onClick={() =>
+                goToStep(
+                  (step === 0 && skipIdentification ? 2 : step + 1) as SellStep,
+                )
+              }
             >
               Continuer
               <ArrowRight className="size-4" />
@@ -600,5 +769,13 @@ export default function SellPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function SellPage() {
+  return (
+    <Suspense>
+      <SellPageInner />
+    </Suspense>
   );
 }

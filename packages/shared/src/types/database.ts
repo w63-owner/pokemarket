@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5";
+    PostgrestVersion: "14.4";
   };
   public: {
     Tables: {
@@ -21,18 +21,19 @@ export type Database = {
           created_at: string;
           id: string;
           ip_address: string | null;
-          payload: Json;
+          payload: NonNullable<Json>;
           resource_id: string | null;
           resource_type: string | null;
           user_agent: string | null;
         };
+        ComputedFields: never;
         Insert: {
           action_type: string;
           admin_id: string;
           created_at?: string;
           id?: string;
           ip_address?: string | null;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           resource_id?: string | null;
           resource_type?: string | null;
           user_agent?: string | null;
@@ -43,7 +44,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           ip_address?: string | null;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           resource_id?: string | null;
           resource_type?: string | null;
           user_agent?: string | null;
@@ -57,6 +58,58 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      card_price_collection_runs: {
+        Row: {
+          completed_at: string | null;
+          cursor_card_key: string | null;
+          failed_cards: number;
+          id: string;
+          language: string;
+          last_error: string | null;
+          priced_cards: number;
+          processed_cards: number;
+          snapshot_date: string;
+          source: string;
+          started_at: string;
+          status: string;
+          total_cards: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          cursor_card_key?: string | null;
+          failed_cards?: number;
+          id?: string;
+          language: string;
+          last_error?: string | null;
+          priced_cards?: number;
+          processed_cards?: number;
+          snapshot_date: string;
+          source: string;
+          started_at?: string;
+          status?: string;
+          total_cards?: number;
+          updated_at?: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          cursor_card_key?: string | null;
+          failed_cards?: number;
+          id?: string;
+          language?: string;
+          last_error?: string | null;
+          priced_cards?: number;
+          processed_cards?: number;
+          snapshot_date?: string;
+          source?: string;
+          started_at?: string;
+          status?: string;
+          total_cards?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       card_price_history: {
         Row: {
@@ -72,6 +125,7 @@ export type Database = {
           source: string;
           variant: string;
         };
+        ComputedFields: never;
         Insert: {
           card_key: string;
           condition: string;
@@ -108,56 +162,134 @@ export type Database = {
           },
         ];
       };
-      card_price_collection_runs: {
+      collection_items: {
         Row: {
-          completed_at: string | null;
-          cursor_card_key: string | null;
-          failed_cards: number;
+          card_key: string | null;
+          condition: string | null;
+          created_at: string;
+          custom_value: number | null;
+          grade_note: number | null;
+          grading_company: string | null;
           id: string;
-          language: string;
-          last_error: string | null;
-          priced_cards: number;
-          processed_cards: number;
-          snapshot_date: string;
+          is_graded: boolean;
+          listing_id: string | null;
+          note: string | null;
+          purchase_date: string | null;
+          purchase_price: number | null;
+          quantity: number;
           source: string;
-          started_at: string;
           status: string;
-          total_cards: number;
+          transaction_id: string | null;
+          unidentified_label: string | null;
           updated_at: string;
+          user_id: string;
+          variant: string;
         };
+        ComputedFields: never;
         Insert: {
-          completed_at?: string | null;
-          cursor_card_key?: string | null;
-          failed_cards?: number;
+          card_key?: string | null;
+          condition?: string | null;
+          created_at?: string;
+          custom_value?: number | null;
+          grade_note?: number | null;
+          grading_company?: string | null;
           id?: string;
-          language: string;
-          last_error?: string | null;
-          priced_cards?: number;
-          processed_cards?: number;
-          snapshot_date: string;
+          is_graded?: boolean;
+          listing_id?: string | null;
+          note?: string | null;
+          purchase_date?: string | null;
+          purchase_price?: number | null;
+          quantity?: number;
           source: string;
-          started_at?: string;
           status?: string;
-          total_cards?: number;
+          transaction_id?: string | null;
+          unidentified_label?: string | null;
           updated_at?: string;
+          user_id: string;
+          variant?: string;
         };
         Update: {
-          completed_at?: string | null;
-          cursor_card_key?: string | null;
-          failed_cards?: number;
+          card_key?: string | null;
+          condition?: string | null;
+          created_at?: string;
+          custom_value?: number | null;
+          grade_note?: number | null;
+          grading_company?: string | null;
           id?: string;
-          language?: string;
-          last_error?: string | null;
-          priced_cards?: number;
-          processed_cards?: number;
-          snapshot_date?: string;
+          is_graded?: boolean;
+          listing_id?: string | null;
+          note?: string | null;
+          purchase_date?: string | null;
+          purchase_price?: number | null;
+          quantity?: number;
           source?: string;
-          started_at?: string;
           status?: string;
-          total_cards?: number;
+          transaction_id?: string | null;
+          unidentified_label?: string | null;
           updated_at?: string;
+          user_id?: string;
+          variant?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "collection_items_card_key_fkey";
+            columns: ["card_key"];
+            isOneToOne: false;
+            referencedRelation: "tcgdex_cards";
+            referencedColumns: ["card_key"];
+          },
+          {
+            foreignKeyName: "collection_items_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "collection_items_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "collection_items_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      collection_preferences: {
+        Row: {
+          auto_add_purchases: boolean;
+          created_at: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auto_add_purchases?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          auto_add_purchases?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "collection_preferences_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       conversation_participant_settings: {
         Row: {
@@ -167,6 +299,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           archived_at?: string | null;
           conversation_id: string;
@@ -210,6 +343,7 @@ export type Database = {
           reporter_id: string;
           status: string;
         };
+        ComputedFields: never;
         Insert: {
           conversation_id: string;
           created_at?: string;
@@ -264,6 +398,7 @@ export type Database = {
           listing_id: string;
           seller_id: string;
         };
+        ComputedFields: never;
         Insert: {
           buyer_id: string;
           created_at?: string | null;
@@ -312,6 +447,7 @@ export type Database = {
           status: string | null;
           transaction_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           description?: string | null;
@@ -358,6 +494,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           app_version?: string | null;
           created_at?: string;
@@ -388,6 +525,74 @@ export type Database = {
           },
         ];
       };
+      favorite_listings: {
+        Row: {
+          created_at: string | null;
+          listing_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string | null;
+          listing_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string | null;
+          listing_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "favorite_listings_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "favorite_listings_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      favorite_sellers: {
+        Row: {
+          created_at: string | null;
+          seller_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string | null;
+          seller_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string | null;
+          seller_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "favorite_sellers_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "favorite_sellers_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       financial_outbox: {
         Row: {
           aggregate_id: string;
@@ -403,10 +608,11 @@ export type Database = {
           lease_token: string | null;
           max_attempts: number;
           next_attempt_at: string;
-          payload: Json;
+          payload: NonNullable<Json>;
           status: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           aggregate_id: string;
           aggregate_type?: string;
@@ -421,7 +627,7 @@ export type Database = {
           lease_token?: string | null;
           max_attempts?: number;
           next_attempt_at?: string;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           status?: string;
           updated_at?: string;
         };
@@ -439,7 +645,7 @@ export type Database = {
           lease_token?: string | null;
           max_attempts?: number;
           next_attempt_at?: string;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           status?: string;
           updated_at?: string;
         };
@@ -452,6 +658,43 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      financial_payout_config: {
+        Row: {
+          debt_critical_minor: number;
+          debt_warning_minor: number;
+          dispute_reserve_bps: number;
+          minimum_payout_minor: number;
+          payout_delay_days: number;
+          risk_reserve_minor: number;
+          schedule_interval: string;
+          singleton: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          debt_critical_minor?: number;
+          debt_warning_minor?: number;
+          dispute_reserve_bps?: number;
+          minimum_payout_minor?: number;
+          payout_delay_days?: number;
+          risk_reserve_minor?: number;
+          schedule_interval?: string;
+          singleton?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          debt_critical_minor?: number;
+          debt_warning_minor?: number;
+          dispute_reserve_bps?: number;
+          minimum_payout_minor?: number;
+          payout_delay_days?: number;
+          risk_reserve_minor?: number;
+          schedule_interval?: string;
+          singleton?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       financial_recoveries: {
         Row: {
@@ -473,6 +716,7 @@ export type Database = {
           transaction_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           attempts?: number;
           completed_amount_minor?: number;
@@ -528,108 +772,6 @@ export type Database = {
           },
         ];
       };
-      financial_payout_config: {
-        Row: {
-          debt_critical_minor: number;
-          debt_warning_minor: number;
-          dispute_reserve_bps: number;
-          minimum_payout_minor: number;
-          payout_delay_days: number;
-          risk_reserve_minor: number;
-          schedule_interval: string;
-          singleton: boolean;
-          updated_at: string;
-        };
-        Insert: {
-          debt_critical_minor?: number;
-          debt_warning_minor?: number;
-          dispute_reserve_bps?: number;
-          minimum_payout_minor?: number;
-          payout_delay_days?: number;
-          risk_reserve_minor?: number;
-          schedule_interval?: string;
-          singleton?: boolean;
-          updated_at?: string;
-        };
-        Update: {
-          debt_critical_minor?: number;
-          debt_warning_minor?: number;
-          dispute_reserve_bps?: number;
-          minimum_payout_minor?: number;
-          payout_delay_days?: number;
-          risk_reserve_minor?: number;
-          schedule_interval?: string;
-          singleton?: boolean;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      favorite_listings: {
-        Row: {
-          created_at: string | null;
-          listing_id: string;
-          user_id: string;
-        };
-        Insert: {
-          created_at?: string | null;
-          listing_id: string;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string | null;
-          listing_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "favorite_listings_listing_id_fkey";
-            columns: ["listing_id"];
-            isOneToOne: false;
-            referencedRelation: "listings";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "favorite_listings_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      favorite_sellers: {
-        Row: {
-          created_at: string | null;
-          seller_id: string;
-          user_id: string;
-        };
-        Insert: {
-          created_at?: string | null;
-          seller_id: string;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string | null;
-          seller_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "favorite_sellers_seller_id_fkey";
-            columns: ["seller_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "favorite_sellers_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       ledger_accounts: {
         Row: {
           account_type: string;
@@ -639,6 +781,7 @@ export type Database = {
           owner_user_id: string | null;
           transaction_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           account_type: string;
           created_at?: string;
@@ -680,6 +823,7 @@ export type Database = {
           id: string;
           ledger_transaction_id: string;
         };
+        ComputedFields: never;
         Insert: {
           account_id: string;
           amount_minor: number;
@@ -718,7 +862,7 @@ export type Database = {
           id: string;
           idempotency_key: string;
           journal_type: string;
-          metadata: Json;
+          metadata: NonNullable<Json>;
           stripe_charge_id: string | null;
           stripe_dispute_id: string | null;
           stripe_payment_intent_id: string | null;
@@ -727,13 +871,14 @@ export type Database = {
           stripe_transfer_id: string | null;
           transaction_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           business_reference: string;
           created_at?: string;
           id?: string;
           idempotency_key: string;
           journal_type: string;
-          metadata?: Json;
+          metadata?: NonNullable<Json>;
           stripe_charge_id?: string | null;
           stripe_dispute_id?: string | null;
           stripe_payment_intent_id?: string | null;
@@ -748,7 +893,7 @@ export type Database = {
           id?: string;
           idempotency_key?: string;
           journal_type?: string;
-          metadata?: Json;
+          metadata?: NonNullable<Json>;
           stripe_charge_id?: string | null;
           stripe_dispute_id?: string | null;
           stripe_payment_intent_id?: string | null;
@@ -796,6 +941,7 @@ export type Database = {
           title: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           back_image_url?: string | null;
           card_block?: string | null;
@@ -811,7 +957,7 @@ export type Database = {
           created_at?: string | null;
           delivery_weight_class?: string | null;
           description?: string | null;
-          display_price?: number | null;
+          display_price?: never;
           grade_note?: number | null;
           grading_company?: string | null;
           id?: string;
@@ -839,7 +985,7 @@ export type Database = {
           created_at?: string | null;
           delivery_weight_class?: string | null;
           description?: string | null;
-          display_price?: number | null;
+          display_price?: never;
           grade_note?: number | null;
           grading_company?: string | null;
           id?: string;
@@ -881,6 +1027,7 @@ export type Database = {
           read_at: string | null;
           sender_id: string;
         };
+        ComputedFields: never;
         Insert: {
           content?: string | null;
           conversation_id: string;
@@ -934,6 +1081,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           category: string;
           enabled?: boolean;
@@ -968,12 +1116,13 @@ export type Database = {
           lease_token: string | null;
           max_attempts: number;
           next_attempt_at: string;
-          payload: Json;
+          payload: NonNullable<Json>;
           recipient_user_id: string;
           sent_at: string | null;
           status: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           attempts?: number;
           channel: string;
@@ -985,7 +1134,7 @@ export type Database = {
           lease_token?: string | null;
           max_attempts?: number;
           next_attempt_at?: string;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           recipient_user_id: string;
           sent_at?: string | null;
           status?: string;
@@ -1002,7 +1151,7 @@ export type Database = {
           lease_token?: string | null;
           max_attempts?: number;
           next_attempt_at?: string;
-          payload?: Json;
+          payload?: NonNullable<Json>;
           recipient_user_id?: string;
           sent_at?: string | null;
           status?: string;
@@ -1032,6 +1181,7 @@ export type Database = {
           selected_card_ref_id: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           candidates?: Json | null;
           confidence?: number | null;
@@ -1086,6 +1236,7 @@ export type Database = {
           offer_amount: number;
           status: string | null;
         };
+        ComputedFields: never;
         Insert: {
           buyer_id: string;
           conversation_id?: string | null;
@@ -1130,35 +1281,52 @@ export type Database = {
           },
         ];
       };
-      price_estimations: {
+      payout_items: {
         Row: {
-          card_name: string;
-          created_at: string | null;
-          currency: string | null;
-          estimated_price: number | null;
-          id: string;
-          set_name: string | null;
-          source: string | null;
+          amount_minor: number;
+          created_at: string;
+          payout_id: string;
+          seller_transfer_id: string;
+          transaction_id: string;
         };
+        ComputedFields: never;
         Insert: {
-          card_name: string;
-          created_at?: string | null;
-          currency?: string | null;
-          estimated_price?: number | null;
-          id?: string;
-          set_name?: string | null;
-          source?: string | null;
+          amount_minor: number;
+          created_at?: string;
+          payout_id: string;
+          seller_transfer_id: string;
+          transaction_id: string;
         };
         Update: {
-          card_name?: string;
-          created_at?: string | null;
-          currency?: string | null;
-          estimated_price?: number | null;
-          id?: string;
-          set_name?: string | null;
-          source?: string | null;
+          amount_minor?: number;
+          created_at?: string;
+          payout_id?: string;
+          seller_transfer_id?: string;
+          transaction_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "payout_items_payout_id_fkey";
+            columns: ["payout_id"];
+            isOneToOne: false;
+            referencedRelation: "payouts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payout_items_seller_transfer_id_fkey";
+            columns: ["seller_transfer_id"];
+            isOneToOne: false;
+            referencedRelation: "seller_transfers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payout_items_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       payouts: {
         Row: {
@@ -1181,6 +1349,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           amount: number;
           amount_minor: number;
@@ -1231,51 +1400,36 @@ export type Database = {
           },
         ];
       };
-      payout_items: {
+      price_estimations: {
         Row: {
-          amount_minor: number;
-          created_at: string;
-          payout_id: string;
-          seller_transfer_id: string;
-          transaction_id: string;
+          card_name: string;
+          created_at: string | null;
+          currency: string | null;
+          estimated_price: number | null;
+          id: string;
+          set_name: string | null;
+          source: string | null;
         };
+        ComputedFields: never;
         Insert: {
-          amount_minor: number;
-          created_at?: string;
-          payout_id: string;
-          seller_transfer_id: string;
-          transaction_id: string;
+          card_name: string;
+          created_at?: string | null;
+          currency?: string | null;
+          estimated_price?: number | null;
+          id?: string;
+          set_name?: string | null;
+          source?: string | null;
         };
         Update: {
-          amount_minor?: number;
-          created_at?: string;
-          payout_id?: string;
-          seller_transfer_id?: string;
-          transaction_id?: string;
+          card_name?: string;
+          created_at?: string | null;
+          currency?: string | null;
+          estimated_price?: number | null;
+          id?: string;
+          set_name?: string | null;
+          source?: string | null;
         };
-        Relationships: [
-          {
-            foreignKeyName: "payout_items_payout_id_fkey";
-            columns: ["payout_id"];
-            isOneToOne: false;
-            referencedRelation: "payouts";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "payout_items_seller_transfer_id_fkey";
-            columns: ["seller_transfer_id"];
-            isOneToOne: false;
-            referencedRelation: "seller_transfers";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "payout_items_transaction_id_fkey";
-            columns: ["transaction_id"];
-            isOneToOne: false;
-            referencedRelation: "transactions";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       profiles: {
         Row: {
@@ -1297,6 +1451,7 @@ export type Database = {
           updated_at: string | null;
           username: string;
         };
+        ComputedFields: never;
         Insert: {
           address_line?: string | null;
           avatar_url?: string | null;
@@ -1341,19 +1496,20 @@ export type Database = {
         Row: {
           created_at: string | null;
           id: string;
-          subscription: Json;
+          subscription: NonNullable<Json>;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
-          subscription: Json;
+          subscription: NonNullable<Json>;
           user_id: string;
         };
         Update: {
           created_at?: string | null;
           id?: string;
-          subscription?: Json;
+          subscription?: NonNullable<Json>;
           user_id?: string;
         };
         Relationships: [
@@ -1376,6 +1532,7 @@ export type Database = {
           reporter_id: string;
           status: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -1414,6 +1571,7 @@ export type Database = {
           reviewer_id: string;
           transaction_id: string;
         };
+        ComputedFields: never;
         Insert: {
           comment?: string | null;
           created_at?: string | null;
@@ -1462,15 +1620,16 @@ export type Database = {
           id: string;
           last_seen_at: string;
           name: string;
-          search_params: Json;
+          search_params: NonNullable<Json>;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
           last_seen_at?: string;
           name: string;
-          search_params: Json;
+          search_params: NonNullable<Json>;
           user_id: string;
         };
         Update: {
@@ -1478,7 +1637,7 @@ export type Database = {
           id?: string;
           last_seen_at?: string;
           name?: string;
-          search_params?: Json;
+          search_params?: NonNullable<Json>;
           user_id?: string;
         };
         Relationships: [
@@ -1487,6 +1646,136 @@ export type Database = {
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      seller_risk_accounts: {
+        Row: {
+          alert_level: string;
+          debt_minor: number;
+          locked_minor: number;
+          payouts_blocked: boolean;
+          seller_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alert_level?: string;
+          debt_minor?: number;
+          locked_minor?: number;
+          payouts_blocked?: boolean;
+          seller_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          alert_level?: string;
+          debt_minor?: number;
+          locked_minor?: number;
+          payouts_blocked?: boolean;
+          seller_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "seller_risk_accounts_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      seller_transfers: {
+        Row: {
+          amount_minor: number;
+          amount_reversed_minor: number;
+          cancellation_requested_at: string | null;
+          created_at: string;
+          currency: string;
+          execution_started_at: string | null;
+          failure_code: string | null;
+          failure_message: string | null;
+          id: string;
+          idempotency_key: string;
+          paid_minor: number;
+          payout_reserved_minor: number;
+          processing_started_at: string | null;
+          reversed_at: string | null;
+          seller_id: string;
+          source_charge_id: string | null;
+          status: Database["public"]["Enums"]["seller_transfer_status"];
+          stripe_account_id: string | null;
+          stripe_transfer_id: string | null;
+          transaction_id: string;
+          transfer_group: string;
+          transferred_at: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_minor: number;
+          amount_reversed_minor?: number;
+          cancellation_requested_at?: string | null;
+          created_at?: string;
+          currency?: string;
+          execution_started_at?: string | null;
+          failure_code?: string | null;
+          failure_message?: string | null;
+          id?: string;
+          idempotency_key: string;
+          paid_minor?: number;
+          payout_reserved_minor?: number;
+          processing_started_at?: string | null;
+          reversed_at?: string | null;
+          seller_id: string;
+          source_charge_id?: string | null;
+          status?: Database["public"]["Enums"]["seller_transfer_status"];
+          stripe_account_id?: string | null;
+          stripe_transfer_id?: string | null;
+          transaction_id: string;
+          transfer_group: string;
+          transferred_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          amount_minor?: number;
+          amount_reversed_minor?: number;
+          cancellation_requested_at?: string | null;
+          created_at?: string;
+          currency?: string;
+          execution_started_at?: string | null;
+          failure_code?: string | null;
+          failure_message?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          paid_minor?: number;
+          payout_reserved_minor?: number;
+          processing_started_at?: string | null;
+          reversed_at?: string | null;
+          seller_id?: string;
+          source_charge_id?: string | null;
+          status?: Database["public"]["Enums"]["seller_transfer_status"];
+          stripe_account_id?: string | null;
+          stripe_transfer_id?: string | null;
+          transaction_id?: string;
+          transfer_group?: string;
+          transferred_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "seller_transfers_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "seller_transfers_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: true;
+            referencedRelation: "transactions";
             referencedColumns: ["id"];
           },
         ];
@@ -1500,6 +1789,7 @@ export type Database = {
           price: number;
           weight_class: string;
         };
+        ComputedFields: never;
         Insert: {
           currency?: string | null;
           dest_country: string;
@@ -1526,7 +1816,7 @@ export type Database = {
           created_at: string;
           currency: string;
           debt_minor: number;
-          evidence_details: Json;
+          evidence_details: NonNullable<Json>;
           evidence_due_by: string | null;
           evidence_submitted_at: string | null;
           id: string;
@@ -1542,6 +1832,7 @@ export type Database = {
           transaction_id: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           amount: number;
           amount_minor: number;
@@ -1549,7 +1840,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           debt_minor?: number;
-          evidence_details?: Json;
+          evidence_details?: NonNullable<Json>;
           evidence_due_by?: string | null;
           evidence_submitted_at?: string | null;
           id?: string;
@@ -1572,7 +1863,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           debt_minor?: number;
-          evidence_details?: Json;
+          evidence_details?: NonNullable<Json>;
           evidence_due_by?: string | null;
           evidence_submitted_at?: string | null;
           id?: string;
@@ -1598,11 +1889,55 @@ export type Database = {
           },
         ];
       };
+      stripe_object_bindings: {
+        Row: {
+          created_at: string;
+          id: string;
+          ledger_transaction_id: string;
+          stripe_object_id: string;
+          stripe_object_type: string;
+          transaction_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          ledger_transaction_id: string;
+          stripe_object_id: string;
+          stripe_object_type: string;
+          transaction_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          ledger_transaction_id?: string;
+          stripe_object_id?: string;
+          stripe_object_type?: string;
+          transaction_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stripe_object_bindings_ledger_transaction_id_fkey";
+            columns: ["ledger_transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "ledger_transactions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stripe_object_bindings_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       stripe_webhooks_processed: {
         Row: {
           processed_at: string | null;
           stripe_event_id: string;
         };
+        ComputedFields: never;
         Insert: {
           processed_at?: string | null;
           stripe_event_id: string;
@@ -1646,9 +1981,10 @@ export type Database = {
           variants: Json | null;
           weaknesses: Json | null;
         };
+        ComputedFields: never;
         Insert: {
           attacks?: Json | null;
-          card_key?: string | null;
+          card_key?: never;
           category?: string | null;
           description?: string | null;
           dex_id?: Json | null;
@@ -1680,7 +2016,7 @@ export type Database = {
         };
         Update: {
           attacks?: Json | null;
-          card_key?: string | null;
+          card_key?: never;
           category?: string | null;
           description?: string | null;
           dex_id?: Json | null;
@@ -1718,6 +2054,7 @@ export type Database = {
           language: string;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           id: string;
           language: string;
@@ -1743,6 +2080,7 @@ export type Database = {
           symbol: string | null;
           tcg_online_code: string | null;
         };
+        ComputedFields: never;
         Insert: {
           card_count?: Json | null;
           id: string;
@@ -1769,176 +2107,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      seller_risk_accounts: {
-        Row: {
-          alert_level: string;
-          debt_minor: number;
-          locked_minor: number;
-          payouts_blocked: boolean;
-          seller_id: string;
-          updated_at: string;
-        };
-        Insert: {
-          alert_level?: string;
-          debt_minor?: number;
-          locked_minor?: number;
-          payouts_blocked?: boolean;
-          seller_id: string;
-          updated_at?: string;
-        };
-        Update: {
-          alert_level?: string;
-          debt_minor?: number;
-          locked_minor?: number;
-          payouts_blocked?: boolean;
-          seller_id?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "seller_risk_accounts_seller_id_fkey";
-            columns: ["seller_id"];
-            isOneToOne: true;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      seller_transfers: {
-        Row: {
-          amount_minor: number;
-          amount_reversed_minor: number;
-          cancellation_requested_at: string | null;
-          created_at: string;
-          execution_started_at: string | null;
-          currency: string;
-          failure_code: string | null;
-          failure_message: string | null;
-          id: string;
-          idempotency_key: string;
-          paid_minor: number;
-          payout_reserved_minor: number;
-          processing_started_at: string | null;
-          reversed_at: string | null;
-          seller_id: string;
-          source_charge_id: string | null;
-          status: Database["public"]["Enums"]["seller_transfer_status"];
-          stripe_account_id: string | null;
-          stripe_transfer_id: string | null;
-          transaction_id: string;
-          transfer_group: string;
-          transferred_at: string | null;
-          updated_at: string;
-        };
-        Insert: {
-          amount_minor: number;
-          amount_reversed_minor?: number;
-          cancellation_requested_at?: string | null;
-          created_at?: string;
-          execution_started_at?: string | null;
-          currency?: string;
-          failure_code?: string | null;
-          failure_message?: string | null;
-          id?: string;
-          idempotency_key: string;
-          paid_minor?: number;
-          payout_reserved_minor?: number;
-          processing_started_at?: string | null;
-          reversed_at?: string | null;
-          seller_id: string;
-          source_charge_id?: string | null;
-          status?: Database["public"]["Enums"]["seller_transfer_status"];
-          stripe_account_id?: string | null;
-          stripe_transfer_id?: string | null;
-          transaction_id: string;
-          transfer_group: string;
-          transferred_at?: string | null;
-          updated_at?: string;
-        };
-        Update: {
-          amount_minor?: number;
-          amount_reversed_minor?: number;
-          cancellation_requested_at?: string | null;
-          created_at?: string;
-          execution_started_at?: string | null;
-          currency?: string;
-          failure_code?: string | null;
-          failure_message?: string | null;
-          id?: string;
-          idempotency_key?: string;
-          paid_minor?: number;
-          payout_reserved_minor?: number;
-          processing_started_at?: string | null;
-          reversed_at?: string | null;
-          seller_id?: string;
-          source_charge_id?: string | null;
-          status?: Database["public"]["Enums"]["seller_transfer_status"];
-          stripe_account_id?: string | null;
-          stripe_transfer_id?: string | null;
-          transaction_id?: string;
-          transfer_group?: string;
-          transferred_at?: string | null;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "seller_transfers_seller_id_fkey";
-            columns: ["seller_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "seller_transfers_transaction_id_fkey";
-            columns: ["transaction_id"];
-            isOneToOne: true;
-            referencedRelation: "transactions";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      stripe_object_bindings: {
-        Row: {
-          created_at: string;
-          id: string;
-          ledger_transaction_id: string;
-          stripe_object_id: string;
-          stripe_object_type: string;
-          transaction_id: string;
-        };
-        Insert: {
-          created_at?: string;
-          id?: string;
-          ledger_transaction_id: string;
-          stripe_object_id: string;
-          stripe_object_type: string;
-          transaction_id: string;
-        };
-        Update: {
-          created_at?: string;
-          id?: string;
-          ledger_transaction_id?: string;
-          stripe_object_id?: string;
-          stripe_object_type?: string;
-          transaction_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "stripe_object_bindings_ledger_transaction_id_fkey";
-            columns: ["ledger_transaction_id"];
-            isOneToOne: false;
-            referencedRelation: "ledger_transactions";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "stripe_object_bindings_transaction_id_fkey";
-            columns: ["transaction_id"];
-            isOneToOne: false;
-            referencedRelation: "transactions";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       transactions: {
         Row: {
           buyer_id: string;
@@ -1951,15 +2119,16 @@ export type Database = {
           refunded_amount: number;
           refunded_amount_minor: number;
           refunded_at: string | null;
+          seller_id: string;
           seller_refund_target_minor: number;
           seller_refunded_minor: number;
-          seller_id: string;
           shipped_at: string | null;
           shipping_address_city: string | null;
           shipping_address_line: string | null;
           shipping_address_postcode: string | null;
           shipping_cost: number | null;
           shipping_country: string | null;
+          shipping_recipient_name: string | null;
           status: string | null;
           stripe_charge_id: string | null;
           stripe_checkout_session_id: string | null;
@@ -1969,6 +2138,7 @@ export type Database = {
           tracking_url: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           buyer_id: string;
           created_at?: string | null;
@@ -1980,15 +2150,16 @@ export type Database = {
           refunded_amount?: number;
           refunded_amount_minor?: number;
           refunded_at?: string | null;
+          seller_id: string;
           seller_refund_target_minor?: number;
           seller_refunded_minor?: number;
-          seller_id: string;
           shipped_at?: string | null;
           shipping_address_city?: string | null;
           shipping_address_line?: string | null;
           shipping_address_postcode?: string | null;
           shipping_cost?: number | null;
           shipping_country?: string | null;
+          shipping_recipient_name?: string | null;
           status?: string | null;
           stripe_charge_id?: string | null;
           stripe_checkout_session_id?: string | null;
@@ -2009,15 +2180,16 @@ export type Database = {
           refunded_amount?: number;
           refunded_amount_minor?: number;
           refunded_at?: string | null;
+          seller_id?: string;
           seller_refund_target_minor?: number;
           seller_refunded_minor?: number;
-          seller_id?: string;
           shipped_at?: string | null;
           shipping_address_city?: string | null;
           shipping_address_line?: string | null;
           shipping_address_postcode?: string | null;
           shipping_cost?: number | null;
           shipping_country?: string | null;
+          shipping_recipient_name?: string | null;
           status?: string | null;
           stripe_charge_id?: string | null;
           stripe_checkout_session_id?: string | null;
@@ -2057,6 +2229,7 @@ export type Database = {
           blocker_id: string;
           created_at: string;
         };
+        ComputedFields: never;
         Insert: {
           blocked_id: string;
           blocker_id: string;
@@ -2091,6 +2264,7 @@ export type Database = {
           pending_balance: number | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           available_balance?: number | null;
           currency?: string | null;
@@ -2124,10 +2298,42 @@ export type Database = {
           entity_id: string | null;
           expected_minor: number | null;
         };
+        ComputedFields: never;
         Relationships: [];
+      };
+      financial_risk_alerts: {
+        Row: {
+          alert_level: string | null;
+          debt_minor: number | null;
+          disputes_needing_response: number | null;
+          locked_minor: number | null;
+          next_evidence_due_by: string | null;
+          payouts_blocked: boolean | null;
+          seller_id: string | null;
+          updated_at: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "seller_risk_accounts_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Functions: {
+      apply_stripe_payout_transition: {
+        Args: {
+          p_failure_code?: string;
+          p_failure_message?: string;
+          p_stripe_payout_id: string;
+          p_target_status: Database["public"]["Enums"]["payout_status"];
+        };
+        Returns: boolean;
+      };
       apply_stripe_refund: {
         Args: {
           p_cumulative_refund_minor: number;
@@ -2142,20 +2348,8 @@ export type Database = {
           transaction_id: string;
         }[];
       };
-      apply_stripe_payout_transition: {
-        Args: {
-          p_failure_code?: string;
-          p_failure_message?: string;
-          p_stripe_payout_id: string;
-          p_target_status: Database["public"]["Enums"]["payout_status"];
-        };
-        Returns: boolean;
-      };
       apply_stripe_transfer_reversal: {
-        Args: {
-          p_amount_reversed_minor: number;
-          p_stripe_transfer_id: string;
-        };
+        Args: { p_amount_reversed_minor: number; p_stripe_transfer_id: string };
         Returns: boolean;
       };
       attach_stripe_payout: {
@@ -2165,26 +2359,6 @@ export type Database = {
           p_stripe_payout_id: string;
         };
         Returns: boolean;
-      };
-      claim_notifications_outbox: {
-        Args: { p_lease_seconds?: number; p_limit?: number };
-        Returns: {
-          attempts: number;
-          channel: string;
-          created_at: string;
-          id: string;
-          idempotency_key: string | null;
-          last_error: string | null;
-          lease_expires_at: string | null;
-          lease_token: string | null;
-          max_attempts: number;
-          next_attempt_at: string;
-          payload: Json;
-          recipient_user_id: string;
-          sent_at: string | null;
-          status: string;
-          updated_at: string;
-        }[];
       };
       claim_financial_outbox: {
         Args: {
@@ -2206,10 +2380,46 @@ export type Database = {
           lease_token: string | null;
           max_attempts: number;
           next_attempt_at: string;
-          payload: Json;
+          payload: NonNullable<Json>;
           status: string;
           updated_at: string;
         }[];
+        SetofOptions: {
+          from: "*";
+          to: "financial_outbox";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      claim_notifications_outbox: {
+        Args: { p_lease_seconds?: number; p_limit?: number };
+        Returns: {
+          attempts: number;
+          channel: string;
+          created_at: string;
+          id: string;
+          idempotency_key: string | null;
+          last_error: string | null;
+          lease_expires_at: string | null;
+          lease_token: string | null;
+          max_attempts: number;
+          next_attempt_at: string;
+          payload: NonNullable<Json>;
+          recipient_user_id: string;
+          sent_at: string | null;
+          status: string;
+          updated_at: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "notifications_outbox";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      collection_attach_listing: {
+        Args: { p_item_id: string; p_listing_id: string };
+        Returns: string;
       };
       complete_financial_outbox: {
         Args: { p_id: string; p_lease_token: string };
@@ -2232,7 +2442,7 @@ export type Database = {
         Returns: boolean;
       };
       count_new_for_saved_searches: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           new_count: number;
           search_id: string;
@@ -2246,6 +2456,10 @@ export type Database = {
           p_transaction_id: string;
         };
         Returns: undefined;
+      };
+      delete_expired_messages: {
+        Args: { p_before: string; p_limit?: number };
+        Returns: number;
       };
       fail_financial_outbox: {
         Args: { p_error: string; p_id: string; p_lease_token: string };
@@ -2275,6 +2489,52 @@ export type Database = {
         };
         Returns: string;
       };
+      get_current_cardmarket_top: {
+        Args: { p_language?: string; p_limit?: number };
+        Returns: {
+          card_key: string;
+          card_language: string;
+          card_local_id: string;
+          card_name: string;
+          card_rarity: string;
+          card_set_id: string;
+          currency: string;
+          price: number;
+          price_updated_at: string;
+          rank: number;
+          series_id: string;
+          series_name: string;
+          set_name: string;
+          set_official_count: number;
+          snapshot_date: string;
+          variant: string;
+        }[];
+      };
+      get_deckdealr_sales_summary: {
+        Args: {
+          p_card_key: string;
+          p_condition?: string;
+          p_grade_note?: number;
+          p_grading_company?: string;
+          p_is_graded?: boolean;
+          p_limit?: number;
+          p_variant?: string;
+        };
+        Returns: {
+          average_price: number;
+          last_sold_at: string;
+          median_price: number;
+          recent_sales: Json;
+          sales_volume: number;
+        }[];
+      };
+      get_expired_message_attachment_paths: {
+        Args: { p_before: string; p_limit?: number };
+        Returns: {
+          message_id: string;
+          storage_path: string;
+        }[];
+      };
       get_inbox: {
         Args: {
           p_archived?: boolean;
@@ -2285,7 +2545,7 @@ export type Database = {
           p_user_id?: string;
         };
         Returns: {
-          archived_at: string | null;
+          archived_at: string;
           buyer_id: string;
           created_at: string;
           id: string;
@@ -2298,21 +2558,14 @@ export type Database = {
           listing_id: string;
           listing_status: string;
           listing_title: string;
+          muted_until: string;
           other_user_avatar_url: string;
           other_user_id: string;
           other_user_username: string;
           seller_id: string;
-          muted_until: string | null;
           sort_at: string;
-          transaction_status: string | null;
+          transaction_status: string;
           unread_count: number;
-        }[];
-      };
-      get_expired_message_attachment_paths: {
-        Args: { p_before: string; p_limit?: number };
-        Returns: {
-          message_id: string;
-          storage_path: string;
         }[];
       };
       get_orphaned_message_attachment_paths: {
@@ -2321,9 +2574,23 @@ export type Database = {
           storage_path: string;
         }[];
       };
-      delete_expired_messages: {
-        Args: { p_before: string; p_limit?: number };
-        Returns: number;
+      get_pokemarket_sales_summary: {
+        Args: {
+          p_card_key: string;
+          p_condition?: string;
+          p_grade_note?: number;
+          p_grading_company?: string;
+          p_is_graded?: boolean;
+          p_limit?: number;
+          p_variant?: string;
+        };
+        Returns: {
+          average_price: number;
+          last_sold_at: string;
+          median_price: number;
+          recent_sales: Json;
+          sales_volume: number;
+        }[];
       };
       get_seller_reputation: {
         Args: { p_seller_id: string };
@@ -2331,6 +2598,10 @@ export type Database = {
           avg_rating: number;
           review_count: number;
         }[];
+      };
+      lock_stripe_dispute: {
+        Args: { p_stripe_dispute_id: string };
+        Returns: boolean;
       };
       match_tcgdex_cards: {
         Args: { p_language?: string; p_local_id?: string; p_name: string };
@@ -2350,75 +2621,6 @@ export type Database = {
           set_official_count: number;
         }[];
       };
-      get_current_cardmarket_top: {
-        Args: { p_language?: string; p_limit?: number };
-        Returns: {
-          card_key: string;
-          card_language: string;
-          card_local_id: string | null;
-          card_name: string;
-          card_rarity: string | null;
-          card_set_id: string | null;
-          currency: string;
-          price: number;
-          price_updated_at: string;
-          rank: number;
-          series_id: string | null;
-          series_name: string | null;
-          set_name: string | null;
-          set_official_count: number | null;
-          snapshot_date: string;
-          variant: string;
-        }[];
-      };
-      get_deckdealr_sales_summary: {
-        Args: {
-          p_card_key: string;
-          p_condition?: string;
-          p_grade_note?: number;
-          p_grading_company?: string;
-          p_is_graded?: boolean;
-          p_limit?: number;
-          p_variant?: string;
-        };
-        Returns: {
-          average_price: number | null;
-          last_sold_at: string | null;
-          median_price: number | null;
-          recent_sales: Json;
-          sales_volume: number;
-        }[];
-      };
-      get_pokemarket_sales_summary: {
-        Args: {
-          p_card_key: string;
-          p_condition?: string;
-          p_grade_note?: number;
-          p_grading_company?: string;
-          p_is_graded?: boolean;
-          p_limit?: number;
-          p_variant?: string;
-        };
-        Returns: {
-          average_price: number | null;
-          last_sold_at: string | null;
-          median_price: number | null;
-          recent_sales: Json;
-          sales_volume: number;
-        }[];
-      };
-      release_escrow_funds: {
-        Args: { p_buyer_id: string; p_transaction_id: string };
-        Returns: boolean;
-      };
-      rebuild_wallet_projections: {
-        Args: { p_user_id?: string };
-        Returns: number;
-      };
-      prepare_seller_transfer: {
-        Args: { p_transaction_id: string };
-        Returns: Database["public"]["Tables"]["seller_transfers"]["Row"][];
-      };
       prepare_financial_recovery: {
         Args: { p_recovery_id: string };
         Returns: {
@@ -2428,11 +2630,49 @@ export type Database = {
           seller_id: string;
           source_charge_id: string;
           stripe_account_id: string;
-          stripe_dispute_id: string | null;
+          stripe_dispute_id: string;
           stripe_transfer_id: string;
           target_amount_minor: number;
           transaction_id: string;
         }[];
+      };
+      prepare_seller_transfer: {
+        Args: { p_transaction_id: string };
+        Returns: {
+          amount_minor: number;
+          amount_reversed_minor: number;
+          cancellation_requested_at: string | null;
+          created_at: string;
+          currency: string;
+          execution_started_at: string | null;
+          failure_code: string | null;
+          failure_message: string | null;
+          id: string;
+          idempotency_key: string;
+          paid_minor: number;
+          payout_reserved_minor: number;
+          processing_started_at: string | null;
+          reversed_at: string | null;
+          seller_id: string;
+          source_charge_id: string | null;
+          status: Database["public"]["Enums"]["seller_transfer_status"];
+          stripe_account_id: string | null;
+          stripe_transfer_id: string | null;
+          transaction_id: string;
+          transfer_group: string;
+          transferred_at: string | null;
+          updated_at: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "seller_transfers";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      rebuild_wallet_projections: {
+        Args: { p_user_id?: string };
+        Returns: number;
       };
       record_seller_transfer_failure: {
         Args: {
@@ -2451,6 +2691,14 @@ export type Database = {
         };
         Returns: boolean;
       };
+      recover_stale_processing_transfers: {
+        Args: { p_lease_seconds?: number };
+        Returns: number;
+      };
+      release_escrow_funds: {
+        Args: { p_buyer_id: string; p_transaction_id: string };
+        Returns: boolean;
+      };
       reserve_seller_payout: {
         Args: { p_seller_id: string };
         Returns: {
@@ -2461,9 +2709,15 @@ export type Database = {
           risk_reserve_minor: number;
         }[];
       };
-      lock_stripe_dispute: {
-        Args: { p_stripe_dispute_id: string };
-        Returns: boolean;
+      reserve_seller_payout_original: {
+        Args: { p_seller_id: string };
+        Returns: {
+          amount_minor: number;
+          currency: string;
+          payout_delay_days: number;
+          payout_id: string;
+          risk_reserve_minor: number;
+        }[];
       };
       resolve_stripe_dispute: {
         Args: { p_outcome: string; p_stripe_dispute_id: string };
@@ -2513,7 +2767,7 @@ export type Database = {
         };
         Returns: undefined;
       };
-      show_limit: { Args: never; Returns: number };
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number };
       show_trgm: { Args: { "": string }; Returns: string[] };
       toggle_favorite_listing: {
         Args: { p_listing_id: string };

@@ -61,6 +61,7 @@ export function useCreateListing() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.listings.all });
       qc.invalidateQueries({ queryKey: queryKeys.listings.mine() });
+      qc.invalidateQueries({ queryKey: queryKeys.collection.all });
     },
     onError: (err) => toast.error(err.message || "Erreur création annonce"),
   });

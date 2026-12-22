@@ -14,7 +14,7 @@ export default function PriceCheckingPage() {
   const [query, setQuery] = useState("");
 
   return (
-    <main className="bg-background min-h-svh">
+    <main className="bg-background min-h-svh pb-24 lg:pb-0">
       <section className="relative overflow-hidden border-b">
         <div className="bg-primary/10 absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full blur-3xl" />
         <div className="relative mx-auto flex max-w-3xl flex-col items-center px-4 py-12 text-center sm:py-16">

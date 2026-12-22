@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PriceHistoryChart } from "@/components/listing/price-history-chart";
+import { CollectionAddControl } from "@/components/listing/collection-add-control";
 import { DeckDealrSales } from "./deckdealr-sales";
 
 const currencyFormatter = new Intl.NumberFormat("fr-FR", {
@@ -192,10 +193,10 @@ export function CardMarketDetailClient({ cardKey }: { cardKey: string }) {
   const searchHref = `/search?q=${encodeURIComponent(
     [card.name, number].filter(Boolean).join(" "),
   )}`;
-  const sellHref = `/sell?card_key=${encodeURIComponent(card.card_key)}`;
+  const sellHref = `/sell?card_key=${encodeURIComponent(card.card_key)}&variant=${selectedVariant}`;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:py-8">
+    <main className="mx-auto w-full max-w-5xl px-4 py-5 pb-28 sm:py-8 lg:pb-10">
       <Button
         variant="ghost"
         render={<Link href="/price-checking" />}
@@ -306,6 +307,15 @@ export function CardMarketDetailClient({ cardKey }: { cardKey: string }) {
               <Tag className="size-4" aria-hidden="true" />
               Vendre cette carte
             </Button>
+            <CollectionAddControl
+              cardKey={card.card_key}
+              variant={selectedVariant}
+              source="search"
+              size="lg"
+              buttonVariant="outline"
+              className="sm:col-span-2"
+              loginNext={`/price-checking/${encodeURIComponent(card.card_key)}`}
+            />
           </div>
         </div>
       </div>
@@ -316,7 +326,7 @@ export function CardMarketDetailClient({ cardKey }: { cardKey: string }) {
 function CardMarketDetailSkeleton() {
   return (
     <main
-      className="mx-auto w-full max-w-5xl px-4 py-8"
+      className="mx-auto w-full max-w-5xl px-4 py-8 pb-28 lg:pb-10"
       aria-busy="true"
       aria-label="Chargement de la cote"
     >

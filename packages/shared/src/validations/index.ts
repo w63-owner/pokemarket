@@ -88,6 +88,7 @@ export const listingCreateSchema = z
     card_language: z.string().nullish(),
     card_rarity: z.string().nullish(),
     card_illustrator: z.string().nullish(),
+    collection_item_id: z.string().uuid().nullish(),
   })
   .refine(
     (data) => {

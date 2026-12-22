@@ -1,16 +1,21 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useQuery } from "@tanstack/react-query";
 import { MotiView } from "moti";
 import Animated from "react-native-reanimated";
 import {
   Bell,
   CreditCard,
   ChevronRight,
+  Eye,
+  EyeOff,
   FileText,
   Fingerprint,
   Heart,
   Info,
+  Layers,
   ListChecks,
   LogOut,
   Moon,
@@ -23,6 +28,12 @@ import {
   User as UserIcon,
   Wallet,
 } from "lucide-react-native";
+import {
+  formatPrice,
+  queryKeys,
+  type CollectionSummaryResponse,
+} from "@deckdealr/shared";
+import { api } from "@/lib/api/client";
 import {
   Avatar,
   Button,
@@ -47,7 +58,10 @@ import { transactionRoutes } from "@/lib/routes/orders";
 import { useEffectiveTheme, useThemeStore } from "@/lib/stores/theme";
 import { useThemeColor } from "@/lib/theme-colors";
 
+const HIDE_AMOUNTS_KEY = "deckdealr.collection.hideAmounts";
+
 const accountItems = [
+  { icon: Layers, label: "Ma collection", href: "/profile/collection" },
   { icon: UserIcon, label: "Mon profil", href: "/profile/edit" },
   { icon: ListChecks, label: "Mes annonces", href: "/profile/listings" },
   { icon: Tag, label: "Mes offres", href: "/offers" },
@@ -86,6 +100,53 @@ export default function ProfileScreen() {
   const iconMuted = useThemeColor("mutedForeground");
   const destructive = useThemeColor("destructive");
   const primary = useThemeColor("primary");
+
+  const [hideAmounts, setHideAmounts] = useState(false);
+
+  const {
+    data: collectionSummary,
+    isLoading: collectionLoading,
+    isError: collectionError,
+    refetch: refetchCollection,
+  } = useQuery({
+    queryKey: queryKeys.collection.summary(),
+    queryFn: () =>
+      api.get<CollectionSummaryResponse>("/api/collection/summary"),
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(HIDE_AMOUNTS_KEY)
+      .then((value) => {
+        if (!cancelled) setHideAmounts(value === "1");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      void refetchCollection();
+      AsyncStorage.getItem(HIDE_AMOUNTS_KEY)
+        .then((value) => {
+          setHideAmounts(value === "1");
+        })
+        .catch(() => undefined);
+    }, [refetchCollection, user]),
+  );
+
+  const toggleHideAmounts = async () => {
+    const next = !hideAmounts;
+    setHideAmounts(next);
+    await AsyncStorage.setItem(HIDE_AMOUNTS_KEY, next ? "1" : "0").catch(
+      () => undefined,
+    );
+  };
 
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState("Biométrie");
@@ -184,6 +245,18 @@ export default function ProfileScreen() {
             </View>
           )}
         </Card>
+
+        <CollectionSummaryCard
+          isLoading={collectionLoading}
+          isError={collectionError}
+          summary={collectionSummary}
+          hideAmounts={hideAmounts}
+          onToggleHideAmounts={() => void toggleHideAmounts()}
+          onRetry={() => void refetchCollection()}
+          iconColor={iconForeground}
+          mutedColor={iconMuted}
+          primaryColor={primary}
+        />
 
         <MenuList>
           {accountItems.map((item, idx) => {
@@ -291,6 +364,128 @@ export default function ProfileScreen() {
         </Text>
       </Animated.ScrollView>
     </View>
+  );
+}
+
+function maskAmount(hide: boolean, value: string): string {
+  return hide ? "••••••" : value;
+}
+
+function CollectionSummaryCard({
+  isLoading,
+  isError,
+  summary,
+  hideAmounts,
+  onToggleHideAmounts,
+  onRetry,
+  iconColor,
+  mutedColor,
+  primaryColor,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  summary: CollectionSummaryResponse | undefined;
+  hideAmounts: boolean;
+  onToggleHideAmounts: () => void;
+  onRetry: () => void;
+  iconColor: string;
+  mutedColor: string;
+  primaryColor: string;
+}) {
+  if (isLoading) {
+    return (
+      <Card className="gap-3">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-4 w-24" />
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <ErrorState
+          title="Collection indisponible"
+          description="Impossible de charger le résumé de votre collection."
+          action={{ label: "Réessayer", onPress: onRetry }}
+        />
+      </Card>
+    );
+  }
+
+  const hasCollection = summary?.has_collection === true;
+  const totals = summary?.totals;
+  const change = totals?.change_7d_percent;
+  const changeLabel =
+    change == null
+      ? null
+      : `${change > 0 ? "+" : ""}${change.toFixed(1).replace(".", ",")} % sur 7 jours`;
+
+  return (
+    <Pressable
+      onPress={() => router.push("/profile/collection" as never)}
+      accessibilityRole="button"
+      accessibilityLabel="Ouvrir ma collection"
+    >
+      <Card className="gap-3">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center gap-2">
+            <Layers size={18} color={primaryColor} />
+            <Text className="font-semibold">Ma collection</Text>
+          </View>
+          {hasCollection ? (
+            <Pressable
+              onPress={onToggleHideAmounts}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={
+                hideAmounts ? "Afficher les montants" : "Masquer les montants"
+              }
+              className="h-10 w-10 items-center justify-center rounded-full"
+            >
+              {hideAmounts ? (
+                <EyeOff size={18} color={mutedColor} />
+              ) : (
+                <Eye size={18} color={iconColor} />
+              )}
+            </Pressable>
+          ) : (
+            <ChevronRight size={18} color={mutedColor} />
+          )}
+        </View>
+
+        {hasCollection && totals ? (
+          <View className="gap-1">
+            <Text variant="caption">Valeur estimée</Text>
+            <Text className="text-3xl font-bold text-primary">
+              {maskAmount(hideAmounts, formatPrice(totals.estimated_value))}
+            </Text>
+            <Text variant="muted">
+              {totals.copy_count} exemplaire{totals.copy_count > 1 ? "s" : ""}
+              {totals.group_count
+                ? ` · ${totals.group_count} carte${totals.group_count > 1 ? "s" : ""}`
+                : ""}
+            </Text>
+            {changeLabel ? (
+              <Text variant="caption">
+                {hideAmounts ? "Variation masquée" : changeLabel}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <View className="gap-3">
+            <Text variant="muted">Suivez la valeur de vos cartes</Text>
+            <Button
+              onPress={() => router.push("/profile/collection" as never)}
+              className="self-start"
+            >
+              Commencer
+            </Button>
+          </View>
+        )}
+      </Card>
+    </Pressable>
   );
 }
 

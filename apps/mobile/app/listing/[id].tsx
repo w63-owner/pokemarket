@@ -37,6 +37,7 @@ import { ImageCarousel } from "@/components/listing/image-carousel";
 import { SellerBlock } from "@/components/listing/seller-block";
 import { ListingActions } from "@/components/listing/listing-actions";
 import { PriceHistoryChart } from "@/components/listing/price-history-chart";
+import { AddToCollectionCta } from "@/components/price-checking/add-to-collection-cta";
 import { ReportDialog } from "@/components/listing/report-dialog";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { ErrorState } from "@/components/shared";
@@ -335,6 +336,24 @@ export default function ListingScreen() {
                   ? listing.card_variant
                   : "normal"
               }
+            />
+          ) : null}
+
+          {listing.card_ref_id ? (
+            <AddToCollectionCta
+              cardKey={listing.card_ref_id}
+              variant={
+                listing.card_variant === "holo" ||
+                listing.card_variant === "normal"
+                  ? listing.card_variant
+                  : "normal"
+              }
+              condition={listing.condition}
+              isGraded={listing.is_graded ?? false}
+              gradingCompany={listing.grading_company}
+              gradeNote={listing.grade_note}
+              returnTo={`/listing/${id}`}
+              prompt="Vous avez cette carte ? Ajoutez-la à votre collection pour en suivre la valeur."
             />
           ) : null}
 

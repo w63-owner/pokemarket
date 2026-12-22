@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Pressable, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatePresence, MotiView } from "moti";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,8 +15,15 @@ import {
   X,
 } from "lucide-react-native";
 import {
+  CARD_CONDITIONS,
   FEATURE_FLAGS,
+  cardKeySchema,
+  queryKeys,
   toCardLanguageSelectValue,
+  type CardCondition,
+  type CardMarketDetailResponse,
+  type CardmarketVariant,
+  type CollectionItemDto,
   type OcrCandidate,
   type OcrParsed,
   type OcrResponse,
@@ -46,7 +54,7 @@ import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useCreateListing } from "@/hooks/use-listings";
 import { useSellDraft } from "@/hooks/use-sell-draft";
-import { ApiError } from "@/lib/api/client";
+import { api, ApiError } from "@/lib/api/client";
 import {
   removeListingImage,
   type UploadedListingImage,
@@ -96,6 +104,7 @@ function candidateDefaults(
       card_language: toCardLanguageSelectValue(candidate.language) || undefined,
       card_rarity: candidate.rarity ?? undefined,
       card_illustrator: candidate.illustrator ?? undefined,
+      card_variant: "normal",
     };
   }
 
@@ -110,8 +119,84 @@ function candidateDefaults(
   return {};
 }
 
+function firstParam(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+function parseVariant(
+  value: string | undefined,
+): CardmarketVariant | undefined {
+  if (value === "holo" || value === "normal") return value;
+  return undefined;
+}
+
+function parseCondition(value: string | undefined): CardCondition | undefined {
+  if (!value) return undefined;
+  return (CARD_CONDITIONS as readonly string[]).includes(value)
+    ? (value as CardCondition)
+    : undefined;
+}
+
+async function fetchCardDetail(
+  cardKey: string,
+): Promise<CardMarketDetailResponse> {
+  return api.get<CardMarketDetailResponse>(
+    `/api/cards/${encodeURIComponent(cardKey)}`,
+    { authenticated: false },
+  );
+}
+
+async function fetchCollectionItem(
+  id: string,
+): Promise<CollectionItemDto | null> {
+  const data = await api.get<CollectionItemDto | { item?: CollectionItemDto }>(
+    `/api/collection/items/${encodeURIComponent(id)}`,
+  );
+  if (data && typeof data === "object" && "item" in data && data.item) {
+    return data.item;
+  }
+  if (data && typeof data === "object" && "id" in data) {
+    return data as CollectionItemDto;
+  }
+  return null;
+}
+
+function catalogDefaults(
+  card: CardMarketDetailResponse["card"],
+  extras: Partial<SellFormValues>,
+): Partial<SellFormValues> {
+  return {
+    title: card.name,
+    card_series: card.set_name ?? undefined,
+    card_block: card.series_name ?? undefined,
+    card_number:
+      card.local_id && card.set_official_count
+        ? `${card.local_id}/${card.set_official_count}`
+        : (card.local_id ?? undefined),
+    card_language: toCardLanguageSelectValue(card.language) || undefined,
+    card_rarity: card.rarity ?? undefined,
+    card_illustrator: card.illustrator ?? undefined,
+    ...extras,
+  };
+}
+
 function SellContent() {
   const { user, loading: authLoading } = useAuth();
+  const searchParams = useLocalSearchParams<{
+    collection_item_id?: string | string[];
+    card_key?: string | string[];
+    variant?: string | string[];
+    condition?: string | string[];
+  }>();
+  const collectionItemId = firstParam(searchParams.collection_item_id);
+  const paramCardKeyRaw = firstParam(searchParams.card_key);
+  const paramCardKey = cardKeySchema.safeParse(paramCardKeyRaw).success
+    ? paramCardKeyRaw
+    : undefined;
+  const paramVariant = parseVariant(firstParam(searchParams.variant));
+  const paramCondition = parseCondition(firstParam(searchParams.condition));
+  const skipOcr = Boolean(paramCardKey);
   const createListing = useCreateListing();
   const primary = useThemeColor("primary");
   const primaryForeground = useThemeColor("primaryForeground");
@@ -133,10 +218,26 @@ function SellContent() {
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const hasRestoredDraft = useRef(false);
+  const hasAppliedCollectionPrefill = useRef(false);
+
+  const cardDetailQuery = useQuery({
+    queryKey: queryKeys.cardMarket.detail(paramCardKey ?? ""),
+    queryFn: () => fetchCardDetail(paramCardKey as string),
+    enabled: Boolean(paramCardKey),
+    staleTime: 15 * 60 * 1000,
+  });
+
+  const collectionItemQuery = useQuery({
+    queryKey: queryKeys.collection.item(collectionItemId ?? ""),
+    queryFn: () => fetchCollectionItem(collectionItemId as string),
+    enabled: Boolean(user && collectionItemId),
+    staleTime: 30_000,
+  });
 
   useEffect(() => {
     if (!hydrated || hasRestoredDraft.current) return;
     hasRestoredDraft.current = true;
+    if (skipOcr || collectionItemId) return;
     if (!draft) return;
 
     const restoredImages = {
@@ -170,7 +271,64 @@ function SellContent() {
         },
       });
     }
-  }, [draft, hydrated]);
+  }, [collectionItemId, draft, hydrated, skipOcr]);
+
+  useEffect(() => {
+    if (!skipOcr || !paramCardKey || hasAppliedCollectionPrefill.current)
+      return;
+    const card = cardDetailQuery.data?.card;
+    const item = collectionItemQuery.data;
+    if (!card && cardDetailQuery.isLoading) return;
+    if (collectionItemId && collectionItemQuery.isLoading) return;
+
+    hasAppliedCollectionPrefill.current = true;
+    const variant =
+      paramVariant ??
+      item?.variant ??
+      (card?.available_variants.includes("holo") &&
+      card.available_variants.length === 1
+        ? "holo"
+        : "normal");
+    const extras: Partial<SellFormValues> = {
+      card_variant: variant,
+      condition:
+        paramCondition ??
+        (item && !item.is_graded ? (item.condition ?? undefined) : undefined),
+      is_graded: item?.is_graded ?? false,
+      grading_company: item?.grading_company ?? undefined,
+      grade_note: item?.grade_note ?? undefined,
+    };
+    const defaults = card ? catalogDefaults(card, extras) : extras;
+
+    setOcr({
+      ...INITIAL_OCR,
+      hasRun: true,
+      selectedCardKey: paramCardKey,
+    });
+    setIdentificationConfirmed(true);
+    setFormDraft((previous) => ({ ...previous, ...defaults }));
+    updateDraft({
+      identificationConfirmed: true,
+      form: defaults,
+      ocr: {
+        selectedCardKey: paramCardKey,
+        parsedName: card?.name ?? null,
+        parsedCardNumber: defaults.card_number ?? null,
+        parsedLanguage: card?.language ?? null,
+      },
+    });
+  }, [
+    cardDetailQuery.data?.card,
+    cardDetailQuery.isLoading,
+    collectionItemId,
+    collectionItemQuery.data,
+    collectionItemQuery.isLoading,
+    paramCardKey,
+    paramCondition,
+    paramVariant,
+    skipOcr,
+    updateDraft,
+  ]);
 
   const hasBothImages = Boolean(images.cover && images.back);
   const hasDraft = Boolean(
@@ -180,12 +338,12 @@ function SellContent() {
   const goToStep = useCallback(
     (nextStep: SellStep) => {
       if (nextStep === 2 && !hasBothImages) return;
-      if (nextStep === 3 && !identificationConfirmed) return;
+      if (nextStep === 3 && !identificationConfirmed && !skipOcr) return;
       setDirection(nextStep > step ? 1 : -1);
       setStep(nextStep);
       updateDraft({ step: nextStep });
     },
-    [hasBothImages, identificationConfirmed, step, updateDraft],
+    [hasBothImages, identificationConfirmed, skipOcr, step, updateDraft],
   );
 
   const requestExit = useCallback(() => {
@@ -202,7 +360,7 @@ function SellContent() {
         "hardwareBackPress",
         () => {
           if (step > 1) {
-            goToStep((step - 1) as SellStep);
+            goToStep((skipOcr && step === 3 ? 1 : step - 1) as SellStep);
           } else {
             requestExit();
           }
@@ -210,7 +368,7 @@ function SellContent() {
         },
       );
       return () => subscription.remove();
-    }, [goToStep, requestExit, step]),
+    }, [goToStep, requestExit, skipOcr, step]),
   );
 
   const handleImagesChange = useCallback(
@@ -222,7 +380,7 @@ function SellContent() {
       setImages(next);
       updateDraft({ cover: next.cover, back: next.back });
 
-      if (identityChanged && ocr.hasRun) {
+      if (identityChanged && ocr.hasRun && !skipOcr) {
         setOcr(INITIAL_OCR);
         setIdentificationConfirmed(false);
         setFormDraft({});
@@ -238,6 +396,7 @@ function SellContent() {
       images.back?.storagePath,
       images.cover?.storagePath,
       ocr.hasRun,
+      skipOcr,
       updateDraft,
     ],
   );
@@ -299,13 +458,20 @@ function SellContent() {
 
   const handleContinue = useCallback(() => {
     if (step === 1) {
+      if (skipOcr) {
+        setIdentificationConfirmed(true);
+        setDirection(1);
+        setStep(3);
+        updateDraft({ step: 3, identificationConfirmed: true });
+        return;
+      }
       goToStep(2);
       void handleOcrScan();
       return;
     }
 
     goToStep((step + 1) as SellStep);
-  }, [goToStep, handleOcrScan, step]);
+  }, [goToStep, handleOcrScan, skipOcr, step, updateDraft]);
 
   const handleCandidateSelect = useCallback(
     (cardKey: string | null) => {
@@ -389,6 +555,10 @@ function SellContent() {
           card_language: data.card_language ?? null,
           card_rarity: data.card_rarity ?? null,
           card_illustrator: data.card_illustrator ?? null,
+          card_variant: ocr.selectedCardKey
+            ? (data.card_variant ?? paramVariant ?? "normal")
+            : (data.card_variant ?? null),
+          collection_item_id: collectionItemId ?? null,
         },
         {
           onSuccess: (listing) => {
@@ -404,7 +574,15 @@ function SellContent() {
         },
       );
     },
-    [clearDraft, createListing, images.back, images.cover, ocr.selectedCardKey],
+    [
+      clearDraft,
+      collectionItemId,
+      createListing,
+      images.back,
+      images.cover,
+      ocr.selectedCardKey,
+      paramVariant,
+    ],
   );
 
   const discardDraft = useCallback(async () => {
@@ -584,12 +762,16 @@ function SellContent() {
             {step === 3 ? (
               <View className="gap-5">
                 <Pressable
-                  onPress={() => goToStep(2)}
+                  onPress={() => (skipOcr ? goToStep(1) : goToStep(2))}
                   hitSlop={8}
                   className="flex-row items-center gap-1"
                 >
                   <ArrowLeft size={16} color={mutedForeground} />
-                  <Text variant="muted">Modifier l&apos;identification</Text>
+                  <Text variant="muted">
+                    {skipOcr
+                      ? "Modifier les photos"
+                      : "Modifier l\u0027identification"}
+                  </Text>
                 </Pressable>
                 <View>
                   <Text variant="h3">Finalisez l&apos;annonce</Text>
@@ -622,7 +804,9 @@ function SellContent() {
               <Button
                 variant="outline"
                 className="flex-1"
-                onPress={() => goToStep((step - 1) as SellStep)}
+                onPress={() =>
+                  goToStep((skipOcr && step === 3 ? 1 : step - 1) as SellStep)
+                }
                 leftIcon={<ArrowLeft size={16} color={mutedForeground} />}
               >
                 Retour
