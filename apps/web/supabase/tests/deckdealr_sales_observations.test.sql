@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
+SELECT plan(11);
 
 INSERT INTO auth.users (id, email, aud, role, raw_user_meta_data)
 VALUES
@@ -178,6 +178,81 @@ SELECT is(
   ),
   0::bigint,
   'a refunded sale no longer affects aggregates'
+);
+
+INSERT INTO public.listings (
+  id,
+  seller_id,
+  title,
+  price_seller,
+  status,
+  card_ref_id,
+  card_language,
+  card_variant,
+  condition,
+  is_graded
+)
+VALUES (
+  '62000000-0000-4000-8000-000000000002',
+  '61000000-0000-4000-8000-000000000002',
+  'Carte hors catalogue',
+  100,
+  'SOLD',
+  'fr-missing-card',
+  'FR',
+  'normal',
+  'NEAR_MINT',
+  FALSE
+);
+
+INSERT INTO public.transactions (
+  id,
+  listing_id,
+  buyer_id,
+  seller_id,
+  total_amount,
+  fee_amount,
+  shipping_cost,
+  status
+)
+VALUES (
+  '63000000-0000-4000-8000-000000000002',
+  '62000000-0000-4000-8000-000000000002',
+  '61000000-0000-4000-8000-000000000001',
+  '61000000-0000-4000-8000-000000000002',
+  107,
+  7,
+  5,
+  'SHIPPED'
+);
+
+SELECT lives_ok(
+  $$
+    UPDATE public.transactions
+    SET status = 'COMPLETED'
+    WHERE id = '63000000-0000-4000-8000-000000000002'
+  $$,
+  'completing a sale with an unknown catalog key does not abort'
+);
+
+SELECT is(
+  (
+    SELECT status
+    FROM public.transactions
+    WHERE id = '63000000-0000-4000-8000-000000000002'
+  ),
+  'COMPLETED',
+  'an unknown catalog key still lets escrow complete'
+);
+
+SELECT is(
+  (
+    SELECT count(*)
+    FROM private.deckdealr_sale_observations
+    WHERE transaction_id = '63000000-0000-4000-8000-000000000002'
+  ),
+  0::bigint,
+  'an unknown catalog key does not create a sale observation'
 );
 
 SELECT * FROM finish();
