@@ -11,19 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/client";
+import { getSafeInternalPath } from "@/lib/auth/safe-next";
 
 const REDIRECT_DELAY_MS = 2_000;
-
-function getSafeDestination(next: string | null) {
-  return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
 
 function ConfirmedContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reduceMotion = useReducedMotion();
   const isSuccess = searchParams.get("status") === "success";
-  const destination = getSafeDestination(searchParams.get("next"));
+  const destination = getSafeInternalPath(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);

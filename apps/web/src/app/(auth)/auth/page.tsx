@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ArrowLeft, MailCheck } from "lucide-react";
 import { SmartBackButton } from "@/components/ui/smart-back-button";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { getSafeInternalPath } from "@/lib/auth/safe-next";
 
 function GoogleIcon() {
   return (
@@ -54,7 +55,7 @@ function AuthForm() {
   const { signIn, signUp, signInWithGoogle } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/";
+  const next = getSafeInternalPath(searchParams.get("next"));
   const mode = searchParams.get("mode") === "register" ? "register" : "login";
 
   const confirmed = searchParams.get("confirmed");
@@ -138,7 +139,7 @@ function AuthForm() {
         </Button>
       ) : (
         <SmartBackButton
-          returnTo={searchParams.get("next") ?? undefined}
+          returnTo={searchParams.get("next") ? next : undefined}
           fallbackUrl="/"
           variant="ghost"
           className="-ml-2"

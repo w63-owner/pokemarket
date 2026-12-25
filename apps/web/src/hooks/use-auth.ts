@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { getSafeInternalPath } from "@/lib/auth/safe-next";
 import type { User, Session } from "@supabase/supabase-js";
 
 export function useAuth() {
@@ -40,8 +41,9 @@ export function useAuth() {
   const signUp = useCallback(
     async (email: string, password: string, username: string, next = "/") => {
       const confirmationUrl = new URL("/auth/callback", window.location.origin);
-      if (next.startsWith("/") && !next.startsWith("//")) {
-        confirmationUrl.searchParams.set("next", next);
+      const safeNext = getSafeInternalPath(next);
+      if (safeNext !== "/") {
+        confirmationUrl.searchParams.set("next", safeNext);
       }
 
       const { data, error } = await createClient().auth.signUp({
@@ -60,8 +62,9 @@ export function useAuth() {
   const signInWithGoogle = useCallback(async (next = "/") => {
     const callbackUrl = new URL("/auth/callback", window.location.origin);
     callbackUrl.searchParams.set("flow", "oauth");
-    if (next.startsWith("/") && !next.startsWith("//")) {
-      callbackUrl.searchParams.set("next", next);
+    const safeNext = getSafeInternalPath(next);
+    if (safeNext !== "/") {
+      callbackUrl.searchParams.set("next", safeNext);
     }
 
     const { error } = await createClient().auth.signInWithOAuth({
